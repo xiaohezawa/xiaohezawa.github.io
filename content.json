@@ -1309,46 +1309,6 @@
             },
             {
               "type": "group",
-              "layout": "col",
-              "gap": 12,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "heading",
-                  "content": "技术栈"
-                },
-                {
-                  "type": "group",
-                  "surface": "card",
-                  "pad": 15,
-                  "gap": 13,
-                  "children": [
-                    {
-                      "type": "bar",
-                      "label": "Java",
-                      "value": 70
-                    },
-                    {
-                      "type": "bar",
-                      "label": "Python",
-                      "value": 75
-                    },
-                    {
-                      "type": "bar",
-                      "label": "Minecraft 模组",
-                      "value": 60
-                    },
-                    {
-                      "type": "bar",
-                      "label": "前端",
-                      "value": 40
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "group",
               "layout": "row",
               "gap": 14,
               "align": "baseline",
