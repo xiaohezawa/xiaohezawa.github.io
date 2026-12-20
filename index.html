@@ -567,7 +567,7 @@ function truthy(v){
 
 function pick(scope, name){
   if (!scope) return undefined;
-  var parts = String(name).split(".");
+  var parts = String(name).replace(/\[(\d+)\]/g, ".$1").split(".");
   var cur = scope;
   for (var i = 0; i < parts.length; i++){
     if (cur == null) return undefined;
@@ -611,7 +611,28 @@ function mapData(map, raw){
     if (typeof spec === "string"){ out[key] = pick(raw, spec); return; }
     if (spec && typeof spec === "object"){
       if ("literal" in spec){ out[key] = spec.literal; return; }
-      var got = pick(raw, spec.path || "");
+      var got = null;
+      if (Array.isArray(spec.path)){
+        for (var pi = 0; pi < spec.path.length && got == null; pi++) got = pick(raw, spec.path[pi]);
+      } else {
+        got = pick(raw, spec.path || "");
+      }
+      if (spec.table && typeof spec.table === "object"){
+        var hit = got == null ? "" : String(got);
+        if (Object.prototype.hasOwnProperty.call(spec.table, hit)) got = spec.table[hit];
+        else if ("default" in spec) got = spec["default"];
+        out[key] = got === undefined ? null : got;
+        return;
+      }
+      if (spec.count){
+        out[key] = got == null ? 0 : (Array.isArray(got) || typeof got === "string" ? got.length : (typeof got === "object" ? Object.keys(got).length : 0));
+        return;
+      }
+      if (got != null && spec.round != null && typeof got === "number"){
+        var digits = Math.max(0, Math.min(6, Number(spec.round) || 0));
+        var scale = Math.pow(10, digits);
+        got = Math.round(got * scale) / scale;
+      }
       out[key] = got == null ? (spec.fallback === undefined ? null : spec.fallback) : got;
     }
   });
@@ -739,7 +760,16 @@ function loadHttp(name, state){
     state.timer = setTimeout(function(){ loadHttp(name, state); }, Math.max(15, def.refresh) * 1000);
   }
 
-  var options = {cache: "no-store", credentials: "omit", headers: {Accept: "application/json"}};
+  var method = text(def.method).toUpperCase() || "GET";
+  var headers = {Accept: "application/json"};
+  if (def.headers && typeof def.headers === "object"){
+    Object.keys(def.headers).forEach(function(k){ headers[k] = String(def.headers[k]); });
+  }
+  var options = {cache: "no-store", credentials: "omit", method: method, headers: headers};
+  if (def.body != null && method !== "GET" && method !== "HEAD"){
+    if (!headers["Content-Type"] && !headers["content-type"]) headers["Content-Type"] = "application/json";
+    options.body = typeof def.body === "string" ? def.body : JSON.stringify(def.body);
+  }
   if (control) options.signal = control.signal;
   fetch(text(def.url), options).then(function(res){
     return res.text().then(function(body){ return {res: res, body: body}; });
@@ -819,9 +849,33 @@ function tone(spec, scope){
   return value ? " t-tone-" + value : "";
 }
 
+function segText(v, sep){
+  if (Array.isArray(v)){
+    return v.map(function(x){ return segText(x, sep); }).filter(function(s){ return s !== ""; }).join(sep);
+  }
+  if (v && typeof v === "object"){
+    var inner = segText(v.content, typeof v.sep === "string" ? v.sep : sep);
+    if (inner === "") return "";
+    return (v.prefix != null ? String(v.prefix) : "") + inner + (v.suffix != null ? String(v.suffix) : "");
+  }
+  return text(v);
+}
+
+function segMode(v){
+  if (!Array.isArray(v)) return false;
+  return v.some(function(x){ return x && typeof x === "object"; });
+}
+
 function renderText(spec, scope){
   var style = text(spec.style) || "plaintext";
-  var rows = lines(bind(spec.content, scope));
+  var bound = bind(spec.content, scope);
+  var rows;
+  if (spec.sep != null || segMode(bound)){
+    var joined = segText(bound, typeof spec.sep === "string" ? spec.sep : " · ");
+    rows = joined ? [joined] : [];
+  } else {
+    rows = lines(bound);
+  }
   if (!rows.length) return null;
   var tag = style === "title" ? "h1" : (style === "heading" || style === "subtitle" ? "h2" : "div");
   var node = el(tag, "t t-" + style + tone(spec, scope));
@@ -917,6 +971,7 @@ function renderIcon(spec, scope){
   if (spec.imgSize != null) node.style.setProperty("--i-img", css(bind(spec.imgSize, scope)));
   if (spec.radius != null) node.style.setProperty("--i-radius", css(bind(spec.radius, scope)));
   if (spec.bare || (!src && glyph)) node.setAttribute("data-bare", "");
+  if (spec.font != null) node.style.fontSize = css(bind(spec.font, scope));
   if (glyph) node.textContent = glyph;
   else if (src){
     var img = el("img");
@@ -1327,7 +1382,7 @@ function renderUse(spec, scope, defs, depth){
   host.setAttribute("data-use", srcName || "inline");
   var paint = function(){
     host.innerHTML = "";
-    var base = scopeOf(srcName);
+    var base = srcName ? scopeOf(srcName) : (scope && typeof scope === "object" ? scope : null);
     var merged = {};
     if (base) Object.keys(base).forEach(function(k){ merged[k] = base[k]; });
     Object.keys(vars).forEach(function(k){ merged[k] = vars[k]; });
@@ -1370,12 +1425,17 @@ var RENDERERS = {
   use: renderUse
 };
 
-function cond(expr, scope){
+function condOne(expr, scope){
   var raw = text(expr);
   if (!raw) return false;
   var neg = raw.charAt(0) === "!";
   var value = bind("${" + (neg ? raw.slice(1) : raw) + "}", scope);
   return neg ? !truthy(value) : truthy(value);
+}
+
+function cond(expr, scope){
+  if (Array.isArray(expr)) return expr.length > 0 && expr.every(function(item){ return condOne(item, scope); });
+  return condOne(expr, scope);
 }
 
 function renderBlock(spec, scope, defs, depth){
@@ -1716,8 +1776,9 @@ function renderAll(doc){
   heap.setAttribute("data-layout", "col");
   if (doc.gap != null) heap.style.setProperty("--g-gap", css(doc.gap));
   var blocks = Array.isArray(doc.blocks) ? doc.blocks : [];
+  var rootScope = {meta: doc.meta && typeof doc.meta === "object" ? doc.meta : {}};
   blocks.forEach(function(spec){
-    var built = renderBlock(spec, null, defs, 0);
+    var built = renderBlock(spec, rootScope, defs, 0);
     if (built) heap.appendChild(built);
   });
   root.appendChild(heap);

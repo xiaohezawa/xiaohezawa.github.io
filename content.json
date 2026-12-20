@@ -2,7 +2,8 @@
   "formatVersion": 2,
   "meta": {
     "title": "Xiaohez",
-    "description": "初中生，写 Java / Python，做 Minecraft 模组和一些小工具。"
+    "description": "初中生，写 Java / Python，做 Minecraft 模组和一些小工具。",
+    "avatar": ""
   },
   "theme": {
     "preset": "dark",
@@ -25,53 +26,369 @@
     },
     "mc": {
       "kind": "http-json",
+      "url": "https://api.mcsrvstat.us/3/x.mc9.city",
+      "refresh": 300,
+      "timeout": 7000,
+      "map": {
+        "name": {
+          "literal": "常玩的服务器w"
+        },
+        "icon": {
+          "literal": ""
+        },
+        "host": {
+          "literal": "x.mc9.city"
+        },
+        "live": {
+          "path": "online",
+          "fallback": false
+        },
+        "players": {
+          "path": "players.online"
+        },
+        "max": {
+          "path": "players.max"
+        },
+        "version": {
+          "path": [
+            "version.name",
+            "version"
+          ],
+          "fallback": ""
+        },
+        "motd": {
+          "path": "motd.clean.0",
+          "fallback": ""
+        }
+      }
+    },
+    "weather": {
+      "kind": "http-json",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=1",
+      "refresh": 900,
+      "timeout": 7000,
+      "map": {
+        "temp": {
+          "path": "current.temperature_2m",
+          "round": 1
+        },
+        "feels": {
+          "path": "current.apparent_temperature",
+          "round": 1
+        },
+        "humidity": "current.relative_humidity_2m",
+        "wind": "current.wind_speed_10m",
+        "day": "current.is_day",
+        "max": {
+          "path": "daily.temperature_2m_max.0",
+          "round": 1
+        },
+        "min": {
+          "path": "daily.temperature_2m_min.0",
+          "round": 1
+        },
+        "wx": {
+          "path": "current.weather_code",
+          "table": {
+            "0": {
+              "text": "晴",
+              "icon": "☀️"
+            },
+            "1": {
+              "text": "少云",
+              "icon": "🌤️"
+            },
+            "2": {
+              "text": "多云",
+              "icon": "⛅"
+            },
+            "3": {
+              "text": "阴",
+              "icon": "☁️"
+            },
+            "45": {
+              "text": "雾",
+              "icon": "🌫️"
+            },
+            "48": {
+              "text": "雾凇",
+              "icon": "🌫️"
+            },
+            "51": {
+              "text": "小毛毛雨",
+              "icon": "🌦️"
+            },
+            "53": {
+              "text": "毛毛雨",
+              "icon": "🌦️"
+            },
+            "55": {
+              "text": "大毛毛雨",
+              "icon": "🌦️"
+            },
+            "56": {
+              "text": "冻毛毛雨",
+              "icon": "🌧️"
+            },
+            "57": {
+              "text": "强冻毛毛雨",
+              "icon": "🌧️"
+            },
+            "61": {
+              "text": "小雨",
+              "icon": "🌧️"
+            },
+            "63": {
+              "text": "中雨",
+              "icon": "🌧️"
+            },
+            "65": {
+              "text": "大雨",
+              "icon": "🌧️"
+            },
+            "66": {
+              "text": "冻雨",
+              "icon": "🌧️"
+            },
+            "67": {
+              "text": "强冻雨",
+              "icon": "🌧️"
+            },
+            "71": {
+              "text": "小雪",
+              "icon": "🌨️"
+            },
+            "73": {
+              "text": "中雪",
+              "icon": "🌨️"
+            },
+            "75": {
+              "text": "大雪",
+              "icon": "❄️"
+            },
+            "77": {
+              "text": "雪粒",
+              "icon": "❄️"
+            },
+            "80": {
+              "text": "小阵雨",
+              "icon": "🌦️"
+            },
+            "81": {
+              "text": "阵雨",
+              "icon": "🌦️"
+            },
+            "82": {
+              "text": "强阵雨",
+              "icon": "⛈️"
+            },
+            "85": {
+              "text": "小阵雪",
+              "icon": "🌨️"
+            },
+            "86": {
+              "text": "强阵雪",
+              "icon": "🌨️"
+            },
+            "95": {
+              "text": "雷暴",
+              "icon": "⛈️"
+            },
+            "96": {
+              "text": "雷暴伴小冰雹",
+              "icon": "⛈️"
+            },
+            "99": {
+              "text": "雷暴伴大冰雹",
+              "icon": "⛈️"
+            }
+          },
+          "default": {
+            "text": "未知",
+            "icon": "🌡️"
+          }
+        }
+      }
+    },
+    "mojira": {
+      "kind": "http-json",
+      "url": "https://bugs.mojang.com/api/jql-search-post",
+      "method": "POST",
+      "body": {
+        "advanced": true,
+        "search": "project = MC AND created >= -1d",
+        "project": "MC",
+        "isForge": false,
+        "sortField": "created",
+        "sortAsc": false,
+        "filter": "all",
+        "page": 0,
+        "maxResults": 100
+      },
+      "refresh": 900,
+      "timeout": 8000,
+      "map": {
+        "count": {
+          "path": "issues",
+          "count": true
+        },
+        "key": "issues.0.key",
+        "last": {
+          "path": "isLast",
+          "fallback": false
+        }
+      }
+    },
+    "mc_hypixel": {
+      "kind": "http-json",
       "url": "https://api.mcsrvstat.us/3/mc.hypixel.net",
       "refresh": 300,
       "timeout": 7000,
       "map": {
-        "host": "hostname",
-        "online": "online",
-        "players": "players.online",
-        "max": "players.max",
-        "version": "version.name",
-        "icon": "icon",
-        "motd": "motd.clean[0]"
-      },
-      "series": {
-        "latency": "latency"
+        "name": {
+          "literal": "Hypixel"
+        },
+        "icon": {
+          "literal": ""
+        },
+        "host": {
+          "literal": "mc.hypixel.net"
+        },
+        "live": {
+          "path": "online",
+          "fallback": false
+        },
+        "players": {
+          "path": "players.online"
+        },
+        "max": {
+          "path": "players.max"
+        },
+        "version": {
+          "path": [
+            "version.name",
+            "version"
+          ],
+          "fallback": ""
+        },
+        "motd": {
+          "path": "motd.clean.0",
+          "fallback": ""
+        }
       }
     },
-    "cdn": {
+    "mc_arona": {
       "kind": "http-json",
-      "url": "https://raw.githubusercontent.com/xiaohezawa/xiaohezawa.github.io/main/content.json",
-      "refresh": 120,
-      "timeout": 6000,
+      "url": "https://api.mcsrvstat.us/3/arona.top",
+      "refresh": 300,
+      "timeout": 7000,
       "map": {
-        "format": "formatVersion"
-      },
-      "series": {
-        "latency": "latency"
+        "name": {
+          "literal": "AronaServer"
+        },
+        "icon": {
+          "literal": ""
+        },
+        "host": {
+          "literal": "arona.top"
+        },
+        "live": {
+          "path": "online",
+          "fallback": false
+        },
+        "players": {
+          "path": "players.online"
+        },
+        "max": {
+          "path": "players.max"
+        },
+        "version": {
+          "path": [
+            "version.name",
+            "version"
+          ],
+          "fallback": ""
+        },
+        "motd": {
+          "path": "motd.clean.0",
+          "fallback": ""
+        }
       }
     },
-    "gh": {
+    "mc_wynn": {
       "kind": "http-json",
-      "url": "https://api.github.com/repos/xiaohezawa/XiaohezMC",
-      "refresh": 600,
-      "timeout": 6000,
+      "url": "https://api.mcsrvstat.us/3/play.wynncraft.com",
+      "refresh": 300,
+      "timeout": 7000,
       "map": {
-        "repo": "name",
-        "stars": "stargazers_count",
-        "issues": "open_issues_count",
-        "pushed": "pushed_at",
-        "lang": "language"
+        "name": {
+          "literal": "Wynncraft"
+        },
+        "icon": {
+          "literal": ""
+        },
+        "host": {
+          "literal": "play.wynncraft.com"
+        },
+        "live": {
+          "path": "online",
+          "fallback": false
+        },
+        "players": {
+          "path": "players.online"
+        },
+        "max": {
+          "path": "players.max"
+        },
+        "version": {
+          "path": [
+            "version.name",
+            "version"
+          ],
+          "fallback": ""
+        },
+        "motd": {
+          "path": "motd.clean.0",
+          "fallback": ""
+        }
       }
     },
-    "demo": {
-      "kind": "static",
-      "label": "静态示例",
-      "data": {
-        "label": "本地静态数据",
-        "value": 42
+    "mc_3c3u": {
+      "kind": "http-json",
+      "url": "https://api.mcsrvstat.us/3/3c3u.org",
+      "refresh": 300,
+      "timeout": 7000,
+      "map": {
+        "name": {
+          "literal": "3C3U"
+        },
+        "icon": {
+          "literal": ""
+        },
+        "host": {
+          "literal": "3c3u.org"
+        },
+        "live": {
+          "path": "online",
+          "fallback": false
+        },
+        "players": {
+          "path": "players.online"
+        },
+        "max": {
+          "path": "players.max"
+        },
+        "version": {
+          "path": [
+            "version.name",
+            "version"
+          ],
+          "fallback": ""
+        },
+        "motd": {
+          "path": "motd.clean.0",
+          "fallback": ""
+        }
       }
     }
   },
@@ -108,25 +425,6 @@
         }
       ]
     },
-    "latencyPill": {
-      "template": [
-        {
-          "type": "metric",
-          "label": "延迟",
-          "value": "${latency}",
-          "unit": "ms",
-          "tone": "${quality}",
-          "when": "ok"
-        },
-        {
-          "type": "metric",
-          "label": "延迟",
-          "value": "—",
-          "tone": "idle",
-          "when": "!ok"
-        }
-      ]
-    },
     "serverCard": {
       "template": [
         {
@@ -138,8 +436,8 @@
             {
               "type": "image",
               "src": "${icon}",
-              "when": "icon",
-              "label": "${host}",
+              "label": "${name}",
+              "fallback": "${name}",
               "shape": "rounded",
               "size": 34,
               "radius": 9,
@@ -152,95 +450,84 @@
               "grow": true,
               "children": [
                 {
-                  "type": "text",
-                  "style": "strong",
-                  "content": "Minecraft 服务器",
-                  "nowrap": true
+                  "type": "group",
+                  "layout": "row",
+                  "gap": 4,
+                  "align": "center",
+                  "wrap": true,
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "strong",
+                      "content": "${name}",
+                      "nowrap": true
+                    },
+                    {
+                      "type": "text",
+                      "style": "nano",
+                      "when": "host",
+                      "content": [
+                        {
+                          "content": "${host}",
+                          "prefix": "· "
+                        }
+                      ],
+                      "nowrap": true
+                    },
+                    {
+                      "type": "chip",
+                      "size": "sm",
+                      "dot": true,
+                      "tone": "ok",
+                      "content": "在线",
+                      "when": "live",
+                      "push": true
+                    },
+                    {
+                      "type": "chip",
+                      "size": "sm",
+                      "dot": true,
+                      "tone": "idle",
+                      "content": "离线",
+                      "when": [
+                        "!pending",
+                        "!live"
+                      ],
+                      "push": true
+                    },
+                    {
+                      "type": "chip",
+                      "size": "sm",
+                      "content": "检测中",
+                      "when": "pending",
+                      "push": true
+                    }
+                  ]
                 },
                 {
                   "type": "text",
                   "style": "nano",
-                  "content": "${host} · ${version} · ${players}/${max} 人",
-                  "when": "ok"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取中",
-                  "when": "pending"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "离线或未响应",
-                  "when": "!ok"
+                  "when": "live",
+                  "sep": " · ",
+                  "content": [
+                    "${version}",
+                    {
+                      "content": [
+                        "${players}",
+                        "${max}"
+                      ],
+                      "sep": " / ",
+                      "suffix": " 人"
+                    }
+                  ]
                 }
               ]
-            },
-            {
-              "type": "use",
-              "ref": "latencyPill",
-              "source": "mc"
             }
           ]
         }
       ]
     },
-    "probeCard": {
-      "template": [
-        {
-          "type": "group",
-          "layout": "row",
-          "gap": 10,
-          "align": "center",
-          "children": [
-            {
-              "type": "icon",
-              "glyph": "◍",
-              "push": false
-            },
-            {
-              "type": "group",
-              "layout": "col",
-              "gap": 0,
-              "grow": true,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "strong",
-                  "content": "静态节点探活",
-                  "nowrap": true
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "HTTP ${status} · JSON v${format}",
-                  "when": "ok"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取中",
-                  "when": "pending"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "不可达",
-                  "when": "!ok"
-                }
-              ]
-            },
-            {
-              "type": "use",
-              "ref": "latencyPill",
-              "source": "cdn"
-            }
-          ]
-        }
-      ]
-    },
-    "repoStat": {
+    "weatherCard": {
       "template": [
         {
           "type": "group",
@@ -250,10 +537,19 @@
           "children": [
             {
               "type": "icon",
-              "src": "icons/github.png",
-              "label": "${repo}",
+              "glyph": "${wx.icon}",
+              "label": "天气",
               "box": 34,
-              "imgSize": 18
+              "radius": 9,
+              "font": 18,
+              "when": "ok"
+            },
+            {
+              "type": "icon",
+              "label": "天气",
+              "box": 34,
+              "radius": 9,
+              "when": "!ok"
             },
             {
               "type": "group",
@@ -264,14 +560,30 @@
                 {
                   "type": "text",
                   "style": "strong",
-                  "content": "${repo}",
+                  "content": "上海天气",
                   "nowrap": true
                 },
                 {
                   "type": "text",
                   "style": "nano",
-                  "content": "${lang} · 更新于 ${pushed}",
-                  "when": "ok"
+                  "when": "ok",
+                  "sep": " · ",
+                  "content": [
+                    "${wx.text}",
+                    {
+                      "content": [
+                        "${min}",
+                        "${max}"
+                      ],
+                      "sep": "~",
+                      "suffix": "°C"
+                    },
+                    {
+                      "content": "${feels}",
+                      "prefix": "体感 ",
+                      "suffix": "°C"
+                    }
+                  ]
                 },
                 {
                   "type": "text",
@@ -289,9 +601,91 @@
             },
             {
               "type": "metric",
-              "label": "star",
-              "value": "${stars}",
-              "tone": "${quality}"
+              "label": "气温",
+              "value": "${temp}",
+              "unit": "°C",
+              "tone": "${quality}",
+              "when": "ok"
+            },
+            {
+              "type": "metric",
+              "label": "气温",
+              "value": "—",
+              "tone": "idle",
+              "when": "!ok"
+            }
+          ]
+        }
+      ]
+    },
+    "issueCard": {
+      "template": [
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 12,
+          "align": "center",
+          "children": [
+            {
+              "type": "icon",
+              "glyph": "MC",
+              "box": 34,
+              "radius": 9,
+              "font": 13
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 0,
+              "grow": true,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "strong",
+                  "content": "MC 新 issue",
+                  "nowrap": true
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "when": "ok",
+                  "sep": " · ",
+                  "content": [
+                    "近 24 小时",
+                    {
+                      "content": "${key}",
+                      "prefix": "最新 "
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取中",
+                  "when": "pending"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取失败",
+                  "when": "!ok"
+                }
+              ]
+            },
+            {
+              "type": "metric",
+              "label": "新增",
+              "value": "${count}",
+              "unit": "条",
+              "tone": "${quality}",
+              "when": "ok"
+            },
+            {
+              "type": "metric",
+              "label": "新增",
+              "value": "—",
+              "tone": "idle",
+              "when": "!ok"
             }
           ]
         }
@@ -331,7 +725,7 @@
                 {
                   "type": "image",
                   "avatar": true,
-                  "src": "",
+                  "src": "${meta.avatar}",
                   "fallback": "Xiaohez",
                   "label": "Xiaohez",
                   "shape": "circle",
@@ -353,7 +747,7 @@
                     },
                     {
                       "type": "chip",
-                      "content": "最近在给 XiaohezMC 写施法系统",
+                      "content": "活着",
                       "dot": true,
                       "alignSelf": "start"
                     }
@@ -364,7 +758,7 @@
             {
               "type": "text",
               "style": "muted",
-              "content": "初中生，主要时间花在 Java 和 Python 上，也写 Minecraft 模组和一些自己用的小工具。\n这个页面是我自己搭的，内容全在 content.json 里。"
+              "content": "最近很多项目是用AI写，也写了写 Minecraft 模组和小工具\n"
             },
             {
               "type": "group",
@@ -376,6 +770,18 @@
                   "type": "use",
                   "ref": "clockCard",
                   "source": "clock"
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "surface": "compact",
+              "pad": "11px 13px",
+              "children": [
+                {
+                  "type": "use",
+                  "ref": "weatherCard",
+                  "source": "weather"
                 }
               ]
             },
@@ -536,8 +942,7 @@
                   "type": "group",
                   "layout": "grid",
                   "columns": 1,
-                  "columnsMd": 2,
-                  "columnsLg": 2,
+                  "columnsLg": 1,
                   "gap": 10,
                   "children": [
                     {
@@ -559,8 +964,8 @@
                       "children": [
                         {
                           "type": "use",
-                          "ref": "probeCard",
-                          "source": "cdn"
+                          "ref": "serverCard",
+                          "source": "mc_hypixel"
                         }
                       ]
                     },
@@ -571,8 +976,45 @@
                       "children": [
                         {
                           "type": "use",
-                          "ref": "repoStat",
-                          "source": "gh"
+                          "ref": "serverCard",
+                          "source": "mc_arona"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "serverCard",
+                          "source": "mc_wynn"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "serverCard",
+                          "source": "mc_3c3u"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "href": "https://bugs.mojang.com/browse/MC",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "issueCard",
+                          "source": "mojira"
                         }
                       ]
                     }
@@ -632,7 +1074,7 @@
                           "style": "small",
                           "tone": "muted",
                           "mt": 5,
-                          "content": "自己写的 Minecraft 模组，施法杖、魔力、法术配方都在里面。"
+                          "content": " Minecraft 模组，施法杖、魔力、法术配方都在里面"
                         },
                         {
                           "type": "group",
@@ -693,7 +1135,7 @@
                           "style": "small",
                           "tone": "muted",
                           "mt": 5,
-                          "content": "用 Python 手搓的极简语言解释器，从词法一路写到求值。"
+                          "content": "简单的语言解释器"
                         },
                         {
                           "type": "group",
@@ -749,7 +1191,7 @@
                           "style": "small",
                           "tone": "muted",
                           "mt": 5,
-                          "content": "安卓上的去中心化聊天，relay 转发 + 端到端加密。"
+                          "content": "安卓上的去中心化聊天，relay 转发 + 端到端加密（测试）"
                         },
                         {
                           "type": "group",
@@ -810,7 +1252,7 @@
                           "style": "small",
                           "tone": "muted",
                           "mt": 5,
-                          "content": "教室电脑管理程序，配置走网页端，只留一个锁屏窗口。"
+                          "content": "教室电脑管理程序（链接是滚木）"
                         },
                         {
                           "type": "group",
@@ -854,7 +1296,7 @@
                       "type": "text",
                       "style": "plaintext",
                       "tone": "muted",
-                      "content": "页面本身是一份静态文件，样式和逻辑都内联，不引任何 CDN。\n上面所有内容都来自 content.json，改 JSON 就能改页面，不用碰代码。\n块是拼出来的：文字、分隔线、标签、指标、进度条、代码块各管一小件事，组合成卡片和分区。"
+                      "content": "页面是通用的，想改内容的话只要动json文件就行，谁都可以修改（也是AI跑的）"
                     }
                   ]
                 }
@@ -902,217 +1344,11 @@
             },
             {
               "type": "group",
-              "layout": "col",
-              "gap": 12,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "heading",
-                  "content": "组件示例"
-                },
-                {
-                  "type": "group",
-                  "layout": "grid",
-                  "columns": 1,
-                  "columnsMd": 2,
-                  "gap": 10,
-                  "children": [
-                    {
-                      "type": "group",
-                      "surface": "card",
-                      "pad": 15,
-                      "gap": 10,
-                      "children": [
-                        {
-                          "type": "quote",
-                          "content": "写得出来就写，写不出来就先跑通再说。",
-                          "cite": "给自己的备注"
-                        },
-                        {
-                          "type": "cloud",
-                          "items": [
-                            "Java",
-                            "Python",
-                            "Fabric",
-                            "pygame",
-                            "安卓",
-                            "Git"
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "group",
-                      "surface": "card",
-                      "pad": 15,
-                      "gap": 12,
-                      "children": [
-                        {
-                          "type": "ring",
-                          "value": 68,
-                          "max": 100,
-                          "unit": "%",
-                          "label": "本周",
-                          "size": 76
-                        },
-                        {
-                          "type": "spark",
-                          "values": [
-                            12,
-                            18,
-                            9,
-                            24,
-                            31,
-                            22,
-                            35,
-                            28,
-                            40
-                          ],
-                          "height": 36
-                        }
-                      ]
-                    },
-                    {
-                      "type": "group",
-                      "surface": "card",
-                      "pad": 15,
-                      "gap": 10,
-                      "children": [
-                        {
-                          "type": "text",
-                          "style": "overline",
-                          "content": "config"
-                        },
-                        {
-                          "type": "code",
-                          "content": "{\n  \"formatVersion\": 2,\n  \"blocks\": [ ... ]\n}"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "group",
-                      "surface": "list",
-                      "gap": 0,
-                      "children": [
-                        {
-                          "type": "kv",
-                          "label": "系统",
-                          "value": "HyperOS"
-                        },
-                        {
-                          "type": "kv",
-                          "label": "编辑器",
-                          "value": "VS Code / 记事本"
-                        },
-                        {
-                          "type": "kv",
-                          "label": "语言",
-                          "value": "中文"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "group",
-                      "surface": "card",
-                      "pad": 15,
-                      "gap": 8,
-                      "children": [
-                        {
-                          "type": "text",
-                          "style": "strong",
-                          "content": "静态数据也能挂组件"
-                        },
-                        {
-                          "type": "text",
-                          "style": "small",
-                          "tone": "muted",
-                          "content": "下面这块读的是 sources.demo，kind 是 static，不联网。"
-                        },
-                        {
-                          "type": "use",
-                          "source": "demo",
-                          "template": [
-                            {
-                              "type": "group",
-                              "layout": "row",
-                              "gap": 10,
-                              "align": "baseline",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "style": "small",
-                                  "content": "${label}",
-                                  "grow": true
-                                },
-                                {
-                                  "type": "metric",
-                                  "label": "value",
-                                  "value": "${value}",
-                                  "tone": "ok"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "group",
-              "layout": "row",
-              "gap": 14,
-              "align": "center",
-              "surface": "card",
-              "children": [
-                {
-                  "type": "image",
-                  "avatar": true,
-                  "src": "",
-                  "fallback": "Xiaohez",
-                  "label": "Xiaohez",
-                  "shape": "circle",
-                  "size": 40
-                },
-                {
-                  "type": "group",
-                  "layout": "col",
-                  "gap": 2,
-                  "grow": true,
-                  "children": [
-                    {
-                      "type": "text",
-                      "style": "strong",
-                      "content": "就到这，回头再改"
-                    },
-                    {
-                      "type": "text",
-                      "style": "nano",
-                      "content": "同一套头像 + 文字组件，换几个字段就能再放一份。"
-                    }
-                  ]
-                },
-                {
-                  "type": "chip",
-                  "size": "sm",
-                  "content": "2026.12"
-                }
-              ]
-            },
-            {
-              "type": "group",
               "layout": "row",
               "gap": 14,
               "align": "baseline",
               "topRule": 16,
               "children": [
-                {
-                  "type": "text",
-                  "style": "micro",
-                  "content": "Xiaohez · 用一份 JSON 拼出来的页面"
-                },
                 {
                   "type": "text",
                   "style": "micro",
