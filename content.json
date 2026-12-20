@@ -1,94 +1,1263 @@
 {
-  "name": "Xiaohez",
-  "tagline": [
-    "初中生，有时用AI写代码，也折腾 Minecraft 模组。（aaaaMinecraft太好玩了",
-    "手上有一堆自己写的小工具：一个语言解释器、一个去中心化聊天客户端、一个模组里的施法系统。"
-  ],
-  "now": "最近在给 XiaohezMC 写施法系统",
-  "repos": [
-    {
-      "title": "XiaohezMC",
-      "desc": "适用于Minecraft 1.20.1，Fabric加载器的模组",
-      "url": "https://github.com/xiaohezawa/XiaohezMC",
-      "tags": ["Java", "Fabric", "Minecraft"]
-    },
-    {
-      "title": "PyStuch",
-      "desc": "简易语言解释器，自己定语法，自己写词法分析和执行循环",
-      "url": "https://github.com/xiaohezawa/PyStuch",
-      "tags": ["Python"]
-    },
-    {
-      "title": "xhzmsg",
-      "desc": "安卓去中心化聊天客户端，relay 转发加端到端加密，不需要自己的服务器。",
-      "url": "https://github.com/xiaohezawa/xhzmsg",
-      "tags": ["Java", "Android", "P2P"]
-    },
-    {
-      "title": "ClassGuard",
-      "desc": "教室电脑管理程序，锁屏和配置都走网页端。",
-      "url": "https://github.com/xiaohezawa/ClassGuard",
-      "tags": ["Python", "Windows"]
+  "formatVersion": 2,
+  "meta": {
+    "title": "Xiaohez",
+    "description": "初中生，写 Java / Python，做 Minecraft 模组和一些小工具。"
+  },
+  "theme": {
+    "preset": "dark",
+    "accent": "#7fa8a0",
+    "radius": 1,
+    "space": 1,
+    "enhance": {
+      "glass": false,
+      "border": false,
+      "lift": false,
+      "reveal": false,
+      "count": false,
+      "avatar": "none"
     }
-  ],
-  "sections": [
-    {
-      "type": "text",
-      "title": "这个页面",
-      "body": "内容全部写在 content.json 里，一个 HTML 加一份 JSON，纯静态，没有后端也没有外部依赖。\n上面那些卡片、这里这些分区，都是 JSON 里配出来的。"
+  },
+  "sources": {
+    "clock": {
+      "kind": "clock",
+      "tz": 8
     },
-    {
-      "type": "stack",
-      "title": "技术栈",
-      "items": [
-        { "label": "Java", "value": 70 },
-        { "label": "Python", "value": 75 },
-        { "label": "Minecraft 模组", "value": 60 },
-        { "label": "前端", "value": 40 }
-      ]
+    "mc": {
+      "kind": "http-json",
+      "url": "https://api.mcsrvstat.us/3/mc.hypixel.net",
+      "refresh": 300,
+      "timeout": 7000,
+      "map": {
+        "host": "hostname",
+        "online": "online",
+        "players": "players.online",
+        "max": "players.max",
+        "version": "version.name",
+        "icon": "icon",
+        "motd": "motd.clean[0]"
+      },
+      "series": {
+        "latency": "latency"
+      }
     },
-    {
-      "type": "list",
-      "title": "环境",
-      "items": [
-        { "label": "语言", "value": "Java / Python" },
-        { "label": "Minecraft", "value": "1.20.1 + Fabric" },
-        { "label": "系统", "value": "Android / Windows" }
-      ]
+    "cdn": {
+      "kind": "http-json",
+      "url": "https://raw.githubusercontent.com/xiaohezawa/xiaohezawa.github.io/main/content.json",
+      "refresh": 120,
+      "timeout": 6000,
+      "map": {
+        "format": "formatVersion"
+      },
+      "series": {
+        "latency": "latency"
+      }
     },
-    {
-      "type": "cards",
-      "title": "在写的东西",
-      "items": [
+    "gh": {
+      "kind": "http-json",
+      "url": "https://api.github.com/repos/xiaohezawa/XiaohezMC",
+      "refresh": 600,
+      "timeout": 6000,
+      "map": {
+        "repo": "name",
+        "stars": "stargazers_count",
+        "issues": "open_issues_count",
+        "pushed": "pushed_at",
+        "lang": "language"
+      }
+    },
+    "demo": {
+      "kind": "static",
+      "label": "静态示例",
+      "data": {
+        "label": "本地静态数据",
+        "value": 42
+      }
+    }
+  },
+  "composites": {
+    "clockCard": {
+      "template": [
         {
-          "title": "个人主页",
-          "desc": "深色单页，内容全在 JSON 里，没有构建步骤。",
-          "url": "https://github.com/xiaohezawa/xiaohezawa.github.io",
-          "tags": ["HTML", "JSON"]
+          "type": "text",
+          "style": "mono-lg",
+          "content": "${time}"
+        },
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 6,
+          "align": "baseline",
+          "children": [
+            {
+              "type": "text",
+              "style": "nano",
+              "content": "${date}"
+            },
+            {
+              "type": "text",
+              "style": "nano",
+              "content": "·"
+            },
+            {
+              "type": "text",
+              "style": "nano",
+              "content": "上海"
+            }
+          ]
+        }
+      ]
+    },
+    "latencyPill": {
+      "template": [
+        {
+          "type": "metric",
+          "label": "延迟",
+          "value": "${latency}",
+          "unit": "ms",
+          "tone": "${quality}",
+          "when": "ok"
+        },
+        {
+          "type": "metric",
+          "label": "延迟",
+          "value": "—",
+          "tone": "idle",
+          "when": "!ok"
+        }
+      ]
+    },
+    "serverCard": {
+      "template": [
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 12,
+          "align": "center",
+          "children": [
+            {
+              "type": "image",
+              "src": "${icon}",
+              "when": "icon",
+              "label": "${host}",
+              "shape": "rounded",
+              "size": 34,
+              "radius": 9,
+              "pixel": true
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 0,
+              "grow": true,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "strong",
+                  "content": "Minecraft 服务器",
+                  "nowrap": true
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "${host} · ${version} · ${players}/${max} 人",
+                  "when": "ok"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取中",
+                  "when": "pending"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "离线或未响应",
+                  "when": "!ok"
+                }
+              ]
+            },
+            {
+              "type": "use",
+              "ref": "latencyPill",
+              "source": "mc"
+            }
+          ]
+        }
+      ]
+    },
+    "probeCard": {
+      "template": [
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 10,
+          "align": "center",
+          "children": [
+            {
+              "type": "icon",
+              "glyph": "◍",
+              "push": false
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 0,
+              "grow": true,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "strong",
+                  "content": "静态节点探活",
+                  "nowrap": true
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "HTTP ${status} · JSON v${format}",
+                  "when": "ok"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取中",
+                  "when": "pending"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "不可达",
+                  "when": "!ok"
+                }
+              ]
+            },
+            {
+              "type": "use",
+              "ref": "latencyPill",
+              "source": "cdn"
+            }
+          ]
+        }
+      ]
+    },
+    "repoStat": {
+      "template": [
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 12,
+          "align": "center",
+          "children": [
+            {
+              "type": "icon",
+              "src": "icons/github.png",
+              "label": "${repo}",
+              "box": 34,
+              "imgSize": 18
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 0,
+              "grow": true,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "strong",
+                  "content": "${repo}",
+                  "nowrap": true
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "${lang} · 更新于 ${pushed}",
+                  "when": "ok"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取中",
+                  "when": "pending"
+                },
+                {
+                  "type": "text",
+                  "style": "nano",
+                  "content": "读取失败",
+                  "when": "!ok"
+                }
+              ]
+            },
+            {
+              "type": "metric",
+              "label": "star",
+              "value": "${stars}",
+              "tone": "${quality}"
+            }
+          ]
         }
       ]
     }
-  ],
-  "accounts": [
+  },
+  "blocks": [
     {
-      "platform": "GitHub",
-      "handle": "@xiaohezawa",
-      "url": "https://github.com/xiaohezawa",
-      "icon": "github.png"
-    },
-    {
-      "platform": "Bilibili",
-      "handle": "UID 3546875737147592",
-      "url": "https://space.bilibili.com/3546875737147592",
-      "icon": "bilibili.png"
-    },
-    {
-      "platform": "email",
-      "handle": "jwpypy@qq.com",
-      "url": "mailto:jwpypy@qq.com",
-      "icon": "gmail.png"
+      "type": "group",
+      "layout": "col",
+      "wideLayout": "row",
+      "columnsLg": "308px minmax(0,1fr)",
+      "gap": 28,
+      "gapMd": 34,
+      "gapLg": 38,
+      "gapXl": 44,
+      "columnsXl": "320px minmax(0,1fr)",
+      "alignLg": "start",
+      "children": [
+        {
+          "type": "group",
+          "layout": "col",
+          "gap": 16,
+          "gapMd": 18,
+          "gapLg": 20,
+          "sticky": true,
+          "stickyTop": 36,
+          "children": [
+            {
+              "type": "group",
+              "layout": "row",
+              "gap": 14,
+              "align": "center",
+              "wideLayout": "col",
+              "gapLg": 15,
+              "children": [
+                {
+                  "type": "image",
+                  "avatar": true,
+                  "src": "",
+                  "fallback": "Xiaohez",
+                  "label": "Xiaohez",
+                  "shape": "circle",
+                  "size": 64,
+                  "sizeMd": 74,
+                  "sizeLg": 86
+                },
+                {
+                  "type": "group",
+                  "layout": "col",
+                  "gap": 9,
+                  "gapLg": 10,
+                  "grow": true,
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "title",
+                      "content": "Xiaohez"
+                    },
+                    {
+                      "type": "chip",
+                      "content": "最近在给 XiaohezMC 写施法系统",
+                      "dot": true,
+                      "alignSelf": "start"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "muted",
+              "content": "初中生，主要时间花在 Java 和 Python 上，也写 Minecraft 模组和一些自己用的小工具。\n这个页面是我自己搭的，内容全在 content.json 里。"
+            },
+            {
+              "type": "group",
+              "surface": "compact",
+              "pad": "11px 13px",
+              "gap": 1,
+              "children": [
+                {
+                  "type": "use",
+                  "ref": "clockCard",
+                  "source": "clock"
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "找到我"
+                },
+                {
+                  "type": "group",
+                  "layout": "grid",
+                  "columns": 1,
+                  "columnsSm": 2,
+                  "columnsLg": 1,
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "https://github.com/xiaohezawa",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/github.png",
+                          "label": "GitHub",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "GitHub",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "@xiaohezawa",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "https://space.bilibili.com/3546875737147592",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/bilibili.png",
+                          "label": "Bilibili",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "Bilibili",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "UID 3546875737147592",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "mailto:jwpypy@qq.com",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/qq.png",
+                          "label": "邮箱",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "邮箱",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "jwpypy@qq.com",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "wideOnly": true
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "layout": "col",
+          "gap": 28,
+          "gapMd": 34,
+          "gapLg": 30,
+          "children": [
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "状态"
+                },
+                {
+                  "type": "group",
+                  "layout": "grid",
+                  "columns": 1,
+                  "columnsMd": 2,
+                  "columnsLg": 2,
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "serverCard",
+                          "source": "mc"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "probeCard",
+                          "source": "cdn"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": "11px 13px",
+                      "children": [
+                        {
+                          "type": "use",
+                          "ref": "repoStat",
+                          "source": "gh"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "仓库"
+                },
+                {
+                  "type": "group",
+                  "layout": "grid",
+                  "columns": 1,
+                  "columnsLg": 2,
+                  "gap": 10,
+                  "gapLg": 12,
+                  "children": [
+                    {
+                      "type": "group",
+                      "layout": "col",
+                      "surface": "card",
+                      "pad": "14px 15px",
+                      "padMd": "16px 17px",
+                      "href": "https://github.com/xiaohezawa/XiaohezMC",
+                      "children": [
+                        {
+                          "type": "group",
+                          "layout": "row",
+                          "gap": 8,
+                          "align": "baseline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "subtitle",
+                              "content": "XiaohezMC",
+                              "grow": true,
+                              "clamp": 2,
+                              "lh": 1.65
+                            },
+                            {
+                              "type": "icon",
+                              "glyph": "→",
+                              "push": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "mt": 5,
+                          "content": "自己写的 Minecraft 模组，施法杖、魔力、法术配方都在里面。"
+                        },
+                        {
+                          "type": "group",
+                          "layout": "wrap",
+                          "gap": 6,
+                          "mt": 10,
+                          "children": [
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Java"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Fabric"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Minecraft"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "col",
+                      "surface": "card",
+                      "pad": "14px 15px",
+                      "padMd": "16px 17px",
+                      "href": "https://github.com/xiaohezawa/PyStuch",
+                      "children": [
+                        {
+                          "type": "group",
+                          "layout": "row",
+                          "gap": 8,
+                          "align": "baseline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "subtitle",
+                              "content": "PyStuch",
+                              "grow": true,
+                              "clamp": 2,
+                              "lh": 1.65
+                            },
+                            {
+                              "type": "icon",
+                              "glyph": "→",
+                              "push": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "mt": 5,
+                          "content": "用 Python 手搓的极简语言解释器，从词法一路写到求值。"
+                        },
+                        {
+                          "type": "group",
+                          "layout": "wrap",
+                          "gap": 6,
+                          "mt": 10,
+                          "children": [
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Python"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "解释器"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "col",
+                      "surface": "card",
+                      "pad": "14px 15px",
+                      "padMd": "16px 17px",
+                      "href": "https://github.com/xiaohezawa/xhzmsg",
+                      "children": [
+                        {
+                          "type": "group",
+                          "layout": "row",
+                          "gap": 8,
+                          "align": "baseline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "subtitle",
+                              "content": "xhzmsg",
+                              "grow": true,
+                              "clamp": 2,
+                              "lh": 1.65
+                            },
+                            {
+                              "type": "icon",
+                              "glyph": "→",
+                              "push": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "mt": 5,
+                          "content": "安卓上的去中心化聊天，relay 转发 + 端到端加密。"
+                        },
+                        {
+                          "type": "group",
+                          "layout": "wrap",
+                          "gap": 6,
+                          "mt": 10,
+                          "children": [
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Java"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Android"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "P2P"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "col",
+                      "surface": "card",
+                      "pad": "14px 15px",
+                      "padMd": "16px 17px",
+                      "href": "https://github.com/xiaohezawa/ClassGuard",
+                      "children": [
+                        {
+                          "type": "group",
+                          "layout": "row",
+                          "gap": 8,
+                          "align": "baseline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "subtitle",
+                              "content": "ClassGuard",
+                              "grow": true,
+                              "clamp": 2,
+                              "lh": 1.65
+                            },
+                            {
+                              "type": "icon",
+                              "glyph": "→",
+                              "push": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "mt": 5,
+                          "content": "教室电脑管理程序，配置走网页端，只留一个锁屏窗口。"
+                        },
+                        {
+                          "type": "group",
+                          "layout": "wrap",
+                          "gap": 6,
+                          "mt": 10,
+                          "children": [
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Python"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "Windows"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "这个页面"
+                },
+                {
+                  "type": "group",
+                  "surface": "card",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "plaintext",
+                      "tone": "muted",
+                      "content": "页面本身是一份静态文件，样式和逻辑都内联，不引任何 CDN。\n上面所有内容都来自 content.json，改 JSON 就能改页面，不用碰代码。\n块是拼出来的：文字、分隔线、标签、指标、进度条、代码块各管一小件事，组合成卡片和分区。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "技术栈"
+                },
+                {
+                  "type": "group",
+                  "surface": "card",
+                  "pad": 15,
+                  "gap": 13,
+                  "children": [
+                    {
+                      "type": "bar",
+                      "label": "Java",
+                      "value": 70
+                    },
+                    {
+                      "type": "bar",
+                      "label": "Python",
+                      "value": 75
+                    },
+                    {
+                      "type": "bar",
+                      "label": "Minecraft 模组",
+                      "value": 60
+                    },
+                    {
+                      "type": "bar",
+                      "label": "前端",
+                      "value": 40
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "组件示例"
+                },
+                {
+                  "type": "group",
+                  "layout": "grid",
+                  "columns": 1,
+                  "columnsMd": 2,
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": 15,
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "quote",
+                          "content": "写得出来就写，写不出来就先跑通再说。",
+                          "cite": "给自己的备注"
+                        },
+                        {
+                          "type": "cloud",
+                          "items": [
+                            "Java",
+                            "Python",
+                            "Fabric",
+                            "pygame",
+                            "安卓",
+                            "Git"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": 15,
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "ring",
+                          "value": 68,
+                          "max": 100,
+                          "unit": "%",
+                          "label": "本周",
+                          "size": 76
+                        },
+                        {
+                          "type": "spark",
+                          "values": [
+                            12,
+                            18,
+                            9,
+                            24,
+                            31,
+                            22,
+                            35,
+                            28,
+                            40
+                          ],
+                          "height": 36
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": 15,
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "overline",
+                          "content": "config"
+                        },
+                        {
+                          "type": "code",
+                          "content": "{\n  \"formatVersion\": 2,\n  \"blocks\": [ ... ]\n}"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "list",
+                      "gap": 0,
+                      "children": [
+                        {
+                          "type": "kv",
+                          "label": "系统",
+                          "value": "HyperOS"
+                        },
+                        {
+                          "type": "kv",
+                          "label": "编辑器",
+                          "value": "VS Code / 记事本"
+                        },
+                        {
+                          "type": "kv",
+                          "label": "语言",
+                          "value": "中文"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "surface": "card",
+                      "pad": 15,
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "strong",
+                          "content": "静态数据也能挂组件"
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "content": "下面这块读的是 sources.demo，kind 是 static，不联网。"
+                        },
+                        {
+                          "type": "use",
+                          "source": "demo",
+                          "template": [
+                            {
+                              "type": "group",
+                              "layout": "row",
+                              "gap": 10,
+                              "align": "baseline",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "style": "small",
+                                  "content": "${label}",
+                                  "grow": true
+                                },
+                                {
+                                  "type": "metric",
+                                  "label": "value",
+                                  "value": "${value}",
+                                  "tone": "ok"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "row",
+              "gap": 14,
+              "align": "center",
+              "surface": "card",
+              "children": [
+                {
+                  "type": "image",
+                  "avatar": true,
+                  "src": "",
+                  "fallback": "Xiaohez",
+                  "label": "Xiaohez",
+                  "shape": "circle",
+                  "size": 40
+                },
+                {
+                  "type": "group",
+                  "layout": "col",
+                  "gap": 2,
+                  "grow": true,
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "strong",
+                      "content": "就到这，回头再改"
+                    },
+                    {
+                      "type": "text",
+                      "style": "nano",
+                      "content": "同一套头像 + 文字组件，换几个字段就能再放一份。"
+                    }
+                  ]
+                },
+                {
+                  "type": "chip",
+                  "size": "sm",
+                  "content": "2026.12"
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "row",
+              "gap": 14,
+              "align": "baseline",
+              "topRule": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "micro",
+                  "content": "Xiaohez · 用一份 JSON 拼出来的页面"
+                },
+                {
+                  "type": "text",
+                  "style": "micro",
+                  "content": "2026-12-20",
+                  "push": true
+                }
+              ]
+            },
+            {
+              "type": "group",
+              "layout": "col",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "heading",
+                  "content": "找到我"
+                },
+                {
+                  "type": "group",
+                  "layout": "grid",
+                  "columns": 1,
+                  "columnsSm": 2,
+                  "columnsLg": 1,
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "https://github.com/xiaohezawa",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/github.png",
+                          "label": "GitHub",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "GitHub",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "@xiaohezawa",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "https://space.bilibili.com/3546875737147592",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/bilibili.png",
+                          "label": "Bilibili",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "Bilibili",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "UID 3546875737147592",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "row",
+                      "gap": 12,
+                      "align": "center",
+                      "surface": "compact",
+                      "href": "mailto:jwpypy@qq.com",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "src": "icons/qq.png",
+                          "label": "邮箱",
+                          "box": 32,
+                          "imgSize": 17
+                        },
+                        {
+                          "type": "group",
+                          "layout": "col",
+                          "gap": 0,
+                          "grow": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "strong",
+                              "content": "邮箱",
+                              "nowrap": true
+                            },
+                            {
+                              "type": "text",
+                              "style": "micro",
+                              "content": "jwpypy@qq.com",
+                              "nowrap": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "wideHidden": true
+            }
+          ]
+        }
+      ]
     }
-  ],
-  "footer": "",
-  "updated": "2026-12-20"
+  ]
 }
