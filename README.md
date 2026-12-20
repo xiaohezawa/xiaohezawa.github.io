@@ -60,7 +60,7 @@ python3 -m http.server 8000
 
 新增一台：复制一份 `sources.mc_*`，改 `url`、`map.name`、`map.host`、`map.icon`，再按 `组件语法说明.md` §5.1 加一行 `use`。
 
-> `map.host` 要填 MC 服务器的连接地址（`mc.hypixel.net` 这种），不要填 frp 面板域名。`x.mc9.city` 的接口返回里 `hostname` 是 `frp-web.com`，那是中转域名，页面显示的是你配置的 `host`。
+> `map.host` 要填 MC 服务器的连接地址（`mc.hypixel.net` 这种），不要填 frp 面板域名。`x.mc9.city` 的接口返回里 `hostname` 是 `frp-web.com`，那是中转域名，页面显示的是配置里的 `host`。
 
 ## 图标与头像
 
