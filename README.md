@@ -7,8 +7,9 @@
 ```
 index.html          页面本体（样式 + 渲染逻辑，无注释）
 content.json        全部内容：meta / theme / sources / composites / blocks
-icons/              图标 png（GitHub / Bilibili / QQ / 邮箱）
-avatar/             头像图片放这里；自带一张 bg-sample.png 可当背景图试
+icons/              图标 png（GitHub / Bilibili / QQ / 邮箱 / 五台服务器）
+avatar/             头像 avatar.png；另有一张 bg-sample.png 测试用
+background/         整页背景图（bg.jpg）
 组件语法说明.md      字段、组件、数据源、可选字段收缩的完整写法
 README.md           这个文件
 ```
@@ -77,7 +78,7 @@ python3 -m http.server 8000
 ```json
 {
   "formatVersion": 2,
-  "background": "avatar/bg-sample.png",
+  "background": "background/bg.jpg",
   "meta": { }
 }
 ```
@@ -91,9 +92,9 @@ python3 -m http.server 8000
 | `glass` | 有背景图时自动开 | 卡片毛玻璃开关；填 `false` 变成「有背景图、卡片实心」 |
 | `blur` | 18 | 卡片玻璃的模糊半径（px） |
 | `bgBlur` | 18 | 背景图本身的模糊半径（px） |
-| `veil` | 0.66 | 背景图上那层暗色遮罩浓度（0–1），背景图很亮就调高 |
+| `veil` | 0.5 | 背景图上那层暗色遮罩浓度（0–1），背景图很亮就调高 |
 
-路径写错或者图挂了不会报错，页面静默退回纯深色底。仓库自带的 `avatar/bg-sample.png` 就是示例图，想换就把自己的 png 丢进 `avatar/` 再改这一行。
+路径写错或者图挂了不会报错，页面静默退回纯深色底。仓库自带的 `background/bg.jpg` 就是现在用的壁纸，想换就把自己的图丢进 `background/`（或 `avatar/`）再改这一行。
 
 ## 开 Pages
 

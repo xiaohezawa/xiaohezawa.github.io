@@ -443,7 +443,8 @@
               "shape": "rounded",
               "size": 34,
               "radius": 9,
-              "pixel": true
+              "pixel": true,
+              "color": true
             },
             {
               "type": "group",
