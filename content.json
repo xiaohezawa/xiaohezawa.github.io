@@ -1,0 +1,56 @@
+{
+  "name": "Xiaohez",
+  "tagline": [
+    "初中生，有时用AI写代码，也折腾 Minecraft 模组。（aaaaMinecraft太好玩了",
+    "手上有一堆自己写的小工具：一个语言解释器、一个去中心化聊天客户端、一个模组里的施法系统。"
+  ],
+  "now": "最近在给 XiaohezMC 写施法系统",
+  "repos": [
+    {
+      "title": "XiaohezMC",
+      "desc": "适用于Minecraft 1.20.1，Fabric加载器的模组",
+      "url": "https://github.com/xiaohezawa/XiaohezMC",
+      "tags": ["Java", "Fabric", "Minecraft"]
+    },
+    {
+      "title": "PyStuch",
+      "desc": "简易语言解释器，自己定语法，自己写词法分析和执行循环",
+      "url": "https://github.com/xiaohezawa/PyStuch",
+      "tags": ["Python"]
+    },
+    {
+      "title": "xhzmsg",
+      "desc": "安卓去中心化聊天客户端，relay 转发加端到端加密，不需要自己的服务器。",
+      "url": "https://github.com/xiaohezawa/xhzmsg",
+      "tags": ["Java", "Android", "P2P"]
+    },
+    {
+      "title": "ClassGuard",
+      "desc": "教室电脑管理程序，锁屏和配置都走网页端。",
+      "url": "https://github.com/xiaohezawa/ClassGuard",
+      "tags": ["Python", "Windows"]
+    }
+  ],
+  "accounts": [
+    {
+      "platform": "GitHub",
+      "handle": "@xiaohezawa",
+      "url": "https://github.com/xiaohezawa",
+      "icon": "github.png"
+    },
+    {
+      "platform": "Bilibili",
+      "handle": "UID 3546875737147592",
+      "url": "https://space.bilibili.com/3546875737147592",
+      "icon": "bilibili.png"
+    },
+    {
+      "platform": "email",
+      "handle": "jwpypy@qq.com",
+      "url": "mailto:jwpypy@qq.com",
+      "icon": "gmail.png"
+    }
+  ],
+  "footer": "",
+  "updated": "2026-12-20"
+}

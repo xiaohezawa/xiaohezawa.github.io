@@ -1,14 +1,479 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <title>XiaohezAWA</title>
-    <meta http-equiv="refresh" content="0;url=https://example.com">
-    <script>
-        window.location.href = "https://www.bilibili.com";
-    </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="个人主页">
+<title>个人主页</title>
+<style>
+:root{
+  --bg:#0e1013;
+  --card:#161a20;
+  --card-hover:#1c212a;
+  --border:#272d36;
+  --text:#e9ebee;
+  --muted:#99a3af;
+  --accent:#7fa8a0;
+  --accent-soft:rgba(127,168,160,.12);
+  --warn:#d8a657;
+  --warn-bg:rgba(216,166,87,.09);
+  --shadow:0 1px 0 rgba(255,255,255,.02);
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f4f6f7;
+    --card:#ffffff;
+    --card-hover:#f7f9fa;
+    --border:#e3e7ea;
+    --text:#1b1f24;
+    --muted:#5f6a76;
+    --accent:#3f7268;
+    --accent-soft:rgba(63,114,104,.08);
+    --warn:#8a6414;
+    --warn-bg:rgba(216,166,87,.16);
+    --shadow:0 1px 2px rgba(24,34,45,.05);
+  }
+  .icon img{filter:invert(1);opacity:.72}
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  min-height:100vh;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  font-size:16px;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:radial-gradient(680px 400px at 8% -14%,var(--accent-soft),transparent 68%);
+}
+main{
+  position:relative;
+  z-index:1;
+  max-width:760px;
+  margin:0 auto;
+  padding:calc(30px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
+}
+.notice{
+  display:flex;
+  gap:9px;
+  align-items:flex-start;
+  margin-bottom:22px;
+  padding:11px 13px;
+  border:1px solid var(--border);
+  border-left:2px solid var(--warn);
+  border-radius:10px;
+  background:var(--warn-bg);
+  color:var(--warn);
+  font-size:13px;
+  line-height:1.55;
+}
+.notice b{font-weight:600}
+.notice code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;
+  word-break:break-all;
+}
+.hero h1{
+  margin:0;
+  font-size:clamp(27px,7.4vw,34px);
+  line-height:1.24;
+  font-weight:650;
+  letter-spacing:.01em;
+}
+.now{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  margin:12px 0 0;
+  padding:4px 11px 4px 9px;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--muted);
+  font-size:12.5px;
+  line-height:1.6;
+}
+.now::before{
+  content:"";
+  width:6px;
+  height:6px;
+  flex:0 0 6px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+.tagline{margin-top:16px;color:var(--muted);font-size:15px}
+.tagline p{margin:0 0 7px}
+.tagline p:last-child{margin-bottom:0}
+section{margin-top:30px}
+.section-title{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0 0 12px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.14em;
+}
+.section-title::after{
+  content:"";
+  flex:1;
+  height:1px;
+  background:var(--border);
+}
+.repo-list,.account-list{display:grid;gap:10px}
+.repo-list{grid-template-columns:1fr}
+.repo{
+  display:block;
+  padding:14px 15px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+  color:inherit;
+  text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.repo:active{transform:scale(.994)}
+.repo-head{display:flex;align-items:baseline;gap:8px}
+.repo-title{font-size:15.5px;font-weight:600;letter-spacing:.01em}
+.repo-arrow{margin-left:auto;color:var(--accent);font-size:14px;opacity:.85}
+.repo-desc{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.6}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{
+  padding:1px 8px;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--accent-soft);
+  color:var(--muted);
+  font-size:11.5px;
+  letter-spacing:.02em;
+}
+.account-list{grid-template-columns:1fr}
+.account{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:11px 13px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+  color:inherit;
+  text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.account:active{transform:scale(.994)}
+.icon{
+  display:grid;
+  place-items:center;
+  flex:0 0 32px;
+  width:32px;
+  height:32px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--accent-soft);
+  font-size:14px;
+  font-weight:600;
+  color:var(--accent);
+  line-height:1;
+  overflow:hidden;
+}
+.icon img{display:block;width:17px;height:17px;object-fit:contain;opacity:.92}
+.account-text{min-width:0;display:flex;flex-direction:column}
+.account-platform{font-size:14.5px;font-weight:550;line-height:1.4}
+.account-handle{
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.45;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.site-footer{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  align-items:baseline;
+  margin-top:34px;
+  padding-top:16px;
+  border-top:1px solid var(--border);
+  color:var(--muted);
+  font-size:12.5px;
+}
+.site-footer .updated{margin-left:auto;font-variant-numeric:tabular-nums}
+@media (hover:hover){
+  .repo:hover,.account:hover{background:var(--card-hover);border-color:rgba(127,168,160,.42);transform:translateY(-1px)}
+}
+@media (min-width:560px){
+  .account-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
 </head>
 <body>
-    <p><a href="https://www.bilibili.com">Click here</a></p>
+<main id="app">
+  <div class="notice" id="notice" hidden></div>
+  <header class="hero">
+    <h1 id="name" hidden></h1>
+    <p class="now" id="now" hidden></p>
+    <div class="tagline" id="tagline"></div>
+  </header>
+  <section id="repos-section" hidden>
+    <h2 class="section-title">仓库</h2>
+    <div class="repo-list" id="repos"></div>
+  </section>
+  <section id="accounts-section" hidden>
+    <h2 class="section-title">找到我</h2>
+    <div class="account-list" id="accounts"></div>
+  </section>
+  <footer class="site-footer" id="footer" hidden>
+    <span id="footer-text"></span>
+    <span class="updated" id="updated" hidden></span>
+  </footer>
+</main>
+<script>
+const SAMPLE = {
+  name: "个人主页",
+  tagline: ["content.json 没读到，先显示这段占位内容。"],
+  repos: [],
+  accounts: [
+    { platform: "GitHub", handle: "@xiaohezawa", url: "https://github.com/xiaohezawa" }
+  ]
+};
+const ICONS = {};
+
+function iconSrc(name){
+  const file = String(name).trim().replace(/^\.?\//, "");
+  if (ICONS[file]) return ICONS[file];
+  return file.indexOf("/") > -1 ? file : "icons/" + file;
+}
+
+function initial(text){
+  const value = String(text == null ? "" : text).trim();
+  if (!value) return "?";
+  const han = value.match(/[\u4e00-\u9fa5]/);
+  return han ? han[0] : value.charAt(0).toUpperCase();
+}
+
+function text(value){
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function lines(value){
+  if (Array.isArray(value)) {
+    return value.map(text).filter(Boolean);
+  }
+  return text(value).split("\n").map(function(part){ return part.trim(); }).filter(Boolean);
+}
+
+function safeUrl(value){
+  const url = text(value);
+  if (!url) return "";
+  if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return url;
+  if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(url)) return "https://" + url;
+  return "";
+}
+
+function show(node, visible){
+  if (visible) {
+    node.removeAttribute("hidden");
+  } else {
+    node.setAttribute("hidden", "");
+  }
+}
+
+function renderNotice(message){
+  const notice = document.getElementById("notice");
+  notice.textContent = "";
+  if (!message) {
+    show(notice, false);
+    return;
+  }
+  const strong = document.createElement("b");
+  strong.textContent = "读取 content.json 失败";
+  const body = document.createElement("span");
+  body.textContent = message;
+  notice.appendChild(strong);
+  notice.appendChild(body);
+  show(notice, true);
+}
+
+function renderRepos(list){
+  const section = document.getElementById("repos-section");
+  const wrap = document.getElementById("repos");
+  wrap.textContent = "";
+  const items = (Array.isArray(list) ? list : []).filter(function(item){
+    return item && typeof item === "object" && (text(item.title) || text(item.desc)) && safeUrl(item.url);
+  });
+  show(section, items.length > 0);
+  if (!items.length) return;
+  items.forEach(function(item){
+    const card = document.createElement("a");
+    card.className = "repo";
+    card.href = safeUrl(item.url);
+    card.target = "_blank";
+    card.rel = "noopener noreferrer";
+    const head = document.createElement("div");
+    head.className = "repo-head";
+    const title = document.createElement("span");
+    title.className = "repo-title";
+    title.textContent = text(item.title) || text(item.url);
+    const arrow = document.createElement("span");
+    arrow.className = "repo-arrow";
+    arrow.textContent = "→";
+    head.appendChild(title);
+    head.appendChild(arrow);
+    card.appendChild(head);
+    const desc = text(item.desc);
+    if (desc) {
+      const p = document.createElement("p");
+      p.className = "repo-desc";
+      p.textContent = desc;
+      card.appendChild(p);
+    }
+    const tags = (Array.isArray(item.tags) ? item.tags : []).map(text).filter(Boolean);
+    if (tags.length) {
+      const box = document.createElement("div");
+      box.className = "tags";
+      tags.forEach(function(name){
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = name;
+        box.appendChild(tag);
+      });
+      card.appendChild(box);
+    }
+    wrap.appendChild(card);
+  });
+}
+
+function renderAccounts(list){
+  const section = document.getElementById("accounts-section");
+  const wrap = document.getElementById("accounts");
+  wrap.textContent = "";
+  const items = (Array.isArray(list) ? list : []).filter(function(item){
+    return item && typeof item === "object" && (text(item.platform) || text(item.handle)) && safeUrl(item.url);
+  });
+  show(section, items.length > 0);
+  if (!items.length) return;
+  items.forEach(function(item){
+    const link = document.createElement("a");
+    link.className = "account";
+    link.href = safeUrl(item.url);
+    if (/^https?:\/\//i.test(safeUrl(item.url))) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    const badge = document.createElement("span");
+    badge.className = "icon";
+    const icon = text(item.icon);
+    const platform = text(item.platform) || text(item.handle);
+    if (icon) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.decoding = "async";
+      img.loading = "lazy";
+      img.addEventListener("error", function(){
+        img.remove();
+        badge.textContent = initial(platform);
+      });
+      img.src = iconSrc(icon);
+      badge.appendChild(img);
+    } else {
+      badge.textContent = initial(platform);
+    }
+    const box = document.createElement("span");
+    box.className = "account-text";
+    const name = document.createElement("span");
+    name.className = "account-platform";
+    name.textContent = platform;
+    box.appendChild(name);
+    const handle = text(item.handle);
+    if (handle) {
+      const sub = document.createElement("span");
+      sub.className = "account-handle";
+      sub.textContent = handle;
+      box.appendChild(sub);
+    }
+    link.appendChild(badge);
+    link.appendChild(box);
+    wrap.appendChild(link);
+  });
+}
+
+function render(data){
+  const name = text(data.name);
+  document.getElementById("name").textContent = name || "个人主页";
+  show(document.getElementById("name"), true);
+  if (name) document.title = name;
+  const tagline = lines(data.tagline);
+  const taglineBox = document.getElementById("tagline");
+  taglineBox.textContent = "";
+  tagline.forEach(function(line){
+    const p = document.createElement("p");
+    p.textContent = line;
+    taglineBox.appendChild(p);
+  });
+  show(taglineBox, tagline.length > 0);
+  const now = text(data.now);
+  const nowNode = document.getElementById("now");
+  nowNode.textContent = now;
+  show(nowNode, Boolean(now));
+  renderRepos(data.repos);
+  renderAccounts(data.accounts);
+  const footerText = text(data.footer);
+  const updated = text(data.updated);
+  document.getElementById("footer-text").textContent = footerText;
+  const updatedNode = document.getElementById("updated");
+  updatedNode.textContent = updated ? "更新于 " + updated : "";
+  show(updatedNode, Boolean(updated));
+  show(document.getElementById("footer"), Boolean(footerText || updated));
+  const description = tagline.join(" ");
+  if (description) {
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", description.slice(0, 160));
+  }
+}
+
+async function resolveContent(){
+  try {
+    const response = await fetch("./content.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("content.json 不是对象");
+    return { data: data, failed: false, message: "" };
+  } catch (error) {
+    const reason = error && error.message ? error.message : "未知错误";
+    return {
+      data: SAMPLE,
+      failed: true,
+      message: reason + "。用 file:// 直接打开时浏览器会拦下本地请求，请用 python3 -m http.server 起一个本地服务再看。"
+    };
+  }
+}
+
+(async function(){
+  const result = await resolveContent();
+  renderNotice(result.failed ? result.message : "");
+  render(result.data);
+})();
+</script>
 </body>
 </html>
