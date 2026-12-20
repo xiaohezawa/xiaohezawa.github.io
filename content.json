@@ -1,9 +1,10 @@
 {
   "formatVersion": 2,
+  "background": "background/bg.jpg",
   "meta": {
     "title": "Xiaohez",
     "description": "初中生，写 Java / Python，做 Minecraft 模组和一些小工具。",
-    "avatar": ""
+    "avatar": "avatar/avatar.png"
   },
   "theme": {
     "preset": "dark",
@@ -17,7 +18,8 @@
       "reveal": false,
       "count": false,
       "avatar": "none"
-    }
+    },
+    "veil": 0.5
   },
   "sources": {
     "clock": {
@@ -34,7 +36,7 @@
           "literal": "常玩的服务器w"
         },
         "icon": {
-          "literal": ""
+          "literal": "icons/mc9.png"
         },
         "host": {
           "literal": "x.mc9.city"
@@ -249,7 +251,7 @@
           "literal": "Hypixel"
         },
         "icon": {
-          "literal": ""
+          "literal": "icons/hypixel.png"
         },
         "host": {
           "literal": "mc.hypixel.net"
@@ -287,7 +289,7 @@
           "literal": "AronaServer"
         },
         "icon": {
-          "literal": ""
+          "literal": "icons/arona.png"
         },
         "host": {
           "literal": "arona.top"
@@ -325,7 +327,7 @@
           "literal": "Wynncraft"
         },
         "icon": {
-          "literal": ""
+          "literal": "icons/wynn.png"
         },
         "host": {
           "literal": "play.wynncraft.com"
@@ -363,7 +365,7 @@
           "literal": "3C3U"
         },
         "icon": {
-          "literal": ""
+          "literal": "icons/3c3u.png"
         },
         "host": {
           "literal": "3c3u.org"
@@ -753,7 +755,8 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "cls": "hero"
             },
             {
               "type": "text",

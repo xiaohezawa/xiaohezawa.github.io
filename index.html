@@ -44,6 +44,16 @@
   --warn-bg:rgba(216,166,87,.09);
   --shadow:0 1px 0 rgba(255,255,255,.02);
   --glass:rgba(22,26,32,.62);
+  --glass-bg:rgba(18,22,27,.56);
+  --glass-bg-2:rgba(24,29,36,.50);
+  --glass-border:rgba(255,255,255,.10);
+  --glass-hi:rgba(255,255,255,.055);
+  --glass-shadow:0 16px 40px rgba(0,0,0,.34);
+  --glass-solid:rgba(16,19,24,.94);
+  --glass-blur:18px;
+  --bg-blur:18px;
+  --veil-rgb:10,12,16;
+  --veil-alpha:.66;
   --lift-shadow:0 12px 28px rgba(0,0,0,.34);
 }
 [data-theme="plum"]{
@@ -97,8 +107,18 @@
     --warn-bg:rgba(216,166,87,.16);
     --shadow:0 1px 2px rgba(24,34,45,.05);
     --glass:rgba(255,255,255,.66);
+    --glass-bg:rgba(255,255,255,.74);
+    --glass-bg-2:rgba(252,253,254,.62);
+    --glass-border:rgba(18,26,34,.12);
+    --glass-hi:rgba(255,255,255,.5);
+    --glass-shadow:0 14px 34px rgba(24,34,45,.14);
+    --glass-solid:rgba(255,255,255,.96);
+    --veil-rgb:246,248,250;
+    --veil-alpha:.60;
     --lift-shadow:0 12px 26px rgba(24,34,45,.12);
   }
+  html.fx-bg{--muted:#495260;--faint:#5f6874}
+  html.fx-bg main{text-shadow:0 1px 2px rgba(255,255,255,.72)}
   [data-theme="plum"]{
     --bg:#f6f4fa;
     --bg-glow:radial-gradient(760px 440px at 6% -14%,rgba(108,88,158,.12),transparent 70%);
@@ -159,6 +179,42 @@ main{
   max-width:1100px;
   margin:0 auto;
   padding:calc(28px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom));
+}
+#pagebg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  display:none;
+  overflow:hidden;
+  pointer-events:none;
+  background:var(--bg);
+}
+#pagebg img{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center;
+  transform:translate(-50%,-50%) scale(1.14);
+  filter:blur(var(--bg-blur)) saturate(1.08);
+  opacity:.96;
+}
+#pagebg::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:rgba(var(--veil-rgb),var(--veil-alpha));
+}
+html.fx-bg #pagebg{display:block}
+html.fx-bg{background:var(--bg)}
+html.fx-bg body{background:transparent}
+html.fx-bg body::before{opacity:.5}
+html.fx-bg{--muted:#b6c0cc;--faint:#99a3b0}
+html.fx-bg main{text-shadow:0 1px 2px rgba(0,0,0,.42)}
+@media (max-width:560px){
+  #pagebg img{transform:translate(-50%,-50%) scale(1.2)}
 }
 .notice{
   display:flex;
@@ -229,18 +285,32 @@ a.srf-card:active,a.srf-compact:active{transform:scale(.994)}
   transform:translateY(-2px);
   box-shadow:var(--lift-shadow);
 }
-.fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset{
-  background:var(--glass);
-  -webkit-backdrop-filter:blur(12px) saturate(1.2);
-  backdrop-filter:blur(12px) saturate(1.2);
+.fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset,.fx-glass .srf-list{
+  background-color:var(--glass-bg);
+  background-image:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 46%);
+  border-color:var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.35);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.35);
+}
+.fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset,.fx-glass .srf-list{
+  transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.fx-glass .srf-inset{background-color:var(--glass-bg-2)}
+.fx-glass .prim-chip{background:rgba(255,255,255,.05);border-color:var(--glass-border);color:var(--muted)}
+.fx-glass .prim-chip[data-size="sm"]{background:var(--accent-soft)}
+.fx-glass .hero{
+  background-color:var(--glass-bg);
+  background-image:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 42%);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-4);
+  padding:14px 15px;
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.2);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.2);
 }
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
-  .fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset{background:rgba(22,26,32,.9)}
-}
-@media (prefers-color-scheme: light){
-  @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
-    .fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset{background:rgba(255,255,255,.94)}
-  }
+  .fx-glass .srf-card,.fx-glass .srf-compact,.fx-glass .srf-inset,.fx-glass .srf-list,.fx-glass .hero{background-color:var(--glass-solid);background-image:none}
 }
 .fx-border .srf-card,.fx-border .srf-compact{
   border-color:transparent;
@@ -249,7 +319,8 @@ a.srf-card:active,a.srf-compact:active{transform:scale(.994)}
   background-clip:padding-box,border-box;
 }
 .fx-border.fx-glass .srf-card,.fx-border.fx-glass .srf-compact{
-  background-image:linear-gradient(var(--glass),var(--glass)),linear-gradient(150deg,rgba(127,168,160,.62),rgba(127,168,160,.05) 45%,rgba(127,168,160,.34));
+  border-color:transparent;
+  background-image:linear-gradient(var(--glass-bg),var(--glass-bg)),linear-gradient(150deg,rgba(127,168,160,.62),rgba(127,168,160,.05) 45%,rgba(127,168,160,.34));
 }
 .fx-reveal .rv{opacity:0;transform:translateY(10px)}
 .fx-reveal .rv.rv-in{opacity:1;transform:none;transition:opacity .5s ease,transform .5s ease}
@@ -483,6 +554,7 @@ a.srf-card:active,a.srf-compact:active{transform:scale(.994)}
 </style>
 </head>
 <body>
+<div id="pagebg" aria-hidden="true"><img id="pagebgimg" alt="" decoding="async"></div>
 <main id="app">
 <div class="notice" id="notice" hidden></div>
 <div id="root"></div>
@@ -1473,6 +1545,36 @@ function rgbText(rgb, alpha){
   return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha + ")";
 }
 
+var BG = {active: false, theme: null};
+
+function applyGlass(){
+  var root = document.documentElement;
+  var conf = BG.theme && typeof BG.theme === "object" ? BG.theme : {};
+  var fx = conf.enhance && typeof conf.enhance === "object" ? conf.enhance : {};
+  var manual = typeof conf.glass === "boolean" ? conf.glass : null;
+  var on = manual === true || (manual === null && (!!fx.glass || BG.active));
+  root.classList.toggle("fx-glass", on);
+}
+
+function setBgActive(flag){
+  BG.active = !!flag;
+  document.documentElement.classList.toggle("fx-bg", BG.active);
+  applyGlass();
+}
+
+function applyBackground(value, theme){
+  BG.theme = theme && typeof theme === "object" ? theme : {};
+  var img = document.getElementById("pagebgimg");
+  var path = text(value).replace(/^\.?\//, "");
+  if (!img || !path){
+    setBgActive(false);
+    return;
+  }
+  img.onload = function(){ setBgActive(true); };
+  img.onerror = function(){ setBgActive(false); };
+  img.src = assetSrc(path);
+}
+
 function applyTheme(theme){
   var root = document.documentElement;
   var conf = theme && typeof theme === "object" ? theme : {};
@@ -1492,9 +1594,17 @@ function applyTheme(theme){
     root.style.setProperty("--track", rgbText(rgb, 0.14));
   }
   var fx = conf.enhance && typeof conf.enhance === "object" ? conf.enhance : {};
-  [["glass","fx-glass"],["border","fx-border"],["lift","fx-lift"],["reveal","fx-reveal"],["count","fx-count"]].forEach(function(pair){
+  [["border","fx-border"],["lift","fx-lift"],["reveal","fx-reveal"],["count","fx-count"]].forEach(function(pair){
     root.classList.toggle(pair[1], !!fx[pair[0]]);
   });
+  var glassBlur = conf.blur != null ? Number(conf.blur) : NaN;
+  if (isFinite(glassBlur)) root.style.setProperty("--glass-blur", Math.min(40, Math.max(0, glassBlur)) + "px");
+  var bgBlur = conf.bgBlur != null ? Number(conf.bgBlur) : NaN;
+  if (isFinite(bgBlur)) root.style.setProperty("--bg-blur", Math.min(60, Math.max(0, bgBlur)) + "px");
+  var veil = conf.veil != null ? Number(conf.veil) : NaN;
+  if (isFinite(veil)) root.style.setProperty("--veil-alpha", String(Math.min(0.95, Math.max(0, veil))));
+  BG.theme = conf;
+  applyGlass();
   var avatar = text(fx.avatar);
   ["fx-av-ring","fx-av-glow","fx-av-line"].forEach(function(cls){ root.classList.remove(cls); });
   if (avatar === "ring") root.classList.add("fx-av-ring");
@@ -1826,6 +1936,7 @@ function start(raw, problem){
     notifyBox("读取 content.json 失败", why);
   }
   applyTheme(doc.theme);
+  applyBackground(doc.background, doc.theme);
   mountSources(doc.sources);
   renderAll(doc);
   var title = doc.meta && text(doc.meta.title);

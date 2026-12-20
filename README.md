@@ -8,7 +8,7 @@
 index.html          页面本体（样式 + 渲染逻辑，无注释）
 content.json        全部内容：meta / theme / sources / composites / blocks
 icons/              图标 png（GitHub / Bilibili / QQ / 邮箱）
-avatar/             头像图片放这里；现在是空的，页面显示昵称首字母
+avatar/             头像图片放这里；自带一张 bg-sample.png 可当背景图试
 组件语法说明.md      字段、组件、数据源、可选字段收缩的完整写法
 README.md           这个文件
 ```
@@ -69,6 +69,31 @@ python3 -m http.server 8000
 - 平台图标：png 放进 `icons/`，在对应 `icon` 字段写 `icons/xxx.png`（账号行是 `src`，服务器是 `map.icon`）。留空或删掉就显示首字，不出现破图。
 - 头像：图片放进 `avatar/`，`meta.avatar` 写 `avatar/me.png`；`""`、`null`、缺字段都是昵称首字母圆形。
 - 建议正方形、64×64 或 128×128、透明底；文件名只用小写字母、数字、连字符，别带空格和中文。
+
+## 背景图与毛玻璃
+
+在 `content.json` 开头、`formatVersion` 下面加一行就行：
+
+```json
+{
+  "formatVersion": 2,
+  "background": "avatar/bg-sample.png",
+  "meta": { }
+}
+```
+
+设了 `background` 以后：图片 `cover` 铺满视口并稍微模糊，头部和所有卡片自动变成毛玻璃（半透明 + 背景模糊 + 细描边），背景颜色从卡片里透出来。留空 `""` 或删掉这一行就是现在的纯深色底，观感不变。
+
+细节可调（都在 `theme` 里，不写就用默认值）：
+
+| 字段 | 默认 | 作用 |
+| --- | --- | --- |
+| `glass` | 有背景图时自动开 | 卡片毛玻璃开关；填 `false` 变成「有背景图、卡片实心」 |
+| `blur` | 18 | 卡片玻璃的模糊半径（px） |
+| `bgBlur` | 18 | 背景图本身的模糊半径（px） |
+| `veil` | 0.66 | 背景图上那层暗色遮罩浓度（0–1），背景图很亮就调高 |
+
+路径写错或者图挂了不会报错，页面静默退回纯深色底。仓库自带的 `avatar/bg-sample.png` 就是示例图，想换就把自己的 png 丢进 `avatar/` 再改这一行。
 
 ## 开 Pages
 
