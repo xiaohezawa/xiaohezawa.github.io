@@ -93,8 +93,4 @@ python3 -m http.server 8000
 
 路径写错或图挂了不会报错，页面静默退回纯深色底。换背景把自己的图丢进 `background/` 再改这一行即可。
 
-## 部署
-
-仓库 Settings → Pages → Source 选 `Deploy from a branch`，分支 `main`、目录 `/ (root)`。根目录的 `CNAME`（自定义域名）和 `.nojekyll` 不要删。之后每次 `git push`，GitHub 约 1 分钟构建，CDN 全量刷新可能要 10 分钟，刚推完看不到改动是正常的。
-
 兼容性：深色为默认，系统切浅色时自动走浅色配色；字体用系统字体栈，图标用 png 或文字；移动端优先。
