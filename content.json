@@ -31,6 +31,44 @@
       "tags": ["Python", "Windows"]
     }
   ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "这个页面",
+      "body": "内容全部写在 content.json 里，一个 HTML 加一份 JSON，纯静态，没有后端也没有外部依赖。\n上面那些卡片、这里这些分区，都是 JSON 里配出来的。"
+    },
+    {
+      "type": "stack",
+      "title": "技术栈",
+      "items": [
+        { "label": "Java", "value": 70 },
+        { "label": "Python", "value": 75 },
+        { "label": "Minecraft 模组", "value": 60 },
+        { "label": "前端", "value": 40 }
+      ]
+    },
+    {
+      "type": "list",
+      "title": "环境",
+      "items": [
+        { "label": "语言", "value": "Java / Python" },
+        { "label": "Minecraft", "value": "1.20.1 + Fabric" },
+        { "label": "系统", "value": "Android / Windows" }
+      ]
+    },
+    {
+      "type": "cards",
+      "title": "在写的东西",
+      "items": [
+        {
+          "title": "个人主页",
+          "desc": "深色单页，内容全在 JSON 里，没有构建步骤。",
+          "url": "https://github.com/xiaohezawa/xiaohezawa.github.io",
+          "tags": ["HTML", "JSON"]
+        }
+      ]
+    }
+  ],
   "accounts": [
     {
       "platform": "GitHub",

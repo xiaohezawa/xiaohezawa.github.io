@@ -9,13 +9,20 @@
 <style>
 :root{
   --bg:#0e1013;
+  --bg-glow:radial-gradient(720px 420px at 8% -12%,rgba(127,168,160,.13),transparent 68%);
   --card:#161a20;
+  --card-2:#1a1f26;
   --card-hover:#1c212a;
   --border:#272d36;
+  --border-strong:#333b46;
   --text:#e9ebee;
   --muted:#99a3af;
+  --faint:#6f7a86;
   --accent:#7fa8a0;
+  --accent-2:#9dc4ba;
   --accent-soft:rgba(127,168,160,.12);
+  --track:rgba(127,168,160,.14);
+  --ok:#5fa87f;
   --warn:#d8a657;
   --warn-bg:rgba(216,166,87,.09);
   --shadow:0 1px 0 rgba(255,255,255,.02);
@@ -23,18 +30,26 @@
 @media (prefers-color-scheme: light){
   :root{
     --bg:#f4f6f7;
+    --bg-glow:radial-gradient(720px 420px at 8% -12%,rgba(63,114,104,.1),transparent 68%);
     --card:#ffffff;
+    --card-2:#fbfcfc;
     --card-hover:#f7f9fa;
     --border:#e3e7ea;
+    --border-strong:#d5dbe0;
     --text:#1b1f24;
     --muted:#5f6a76;
+    --faint:#8a949e;
     --accent:#3f7268;
+    --accent-2:#5c8d82;
     --accent-soft:rgba(63,114,104,.08);
+    --track:rgba(63,114,104,.12);
+    --ok:#3f7d5c;
     --warn:#8a6414;
     --warn-bg:rgba(216,166,87,.16);
     --shadow:0 1px 2px rgba(24,34,45,.05);
   }
-  .icon img{filter:invert(1);opacity:.72}
+  .icon img,.avatar img{filter:invert(1);opacity:.78}
+  .avatar-initials img{filter:none}
 }
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -57,18 +72,19 @@ body::before{
   inset:0;
   z-index:0;
   pointer-events:none;
-  background:radial-gradient(680px 400px at 8% -14%,var(--accent-soft),transparent 68%);
+  background:var(--bg-glow);
 }
 main{
   position:relative;
   z-index:1;
-  max-width:760px;
+  max-width:1100px;
   margin:0 auto;
-  padding:calc(30px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
+  padding:calc(28px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom));
 }
 .notice{
   display:flex;
-  gap:9px;
+  flex-wrap:wrap;
+  gap:2px 9px;
   align-items:flex-start;
   margin-bottom:22px;
   padding:11px 13px;
@@ -81,30 +97,52 @@ main{
   line-height:1.55;
 }
 .notice b{font-weight:600}
-.notice code{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:12.5px;
-  word-break:break-all;
+.layout{display:flex;flex-direction:column}
+.rail{display:contents}
+.profile{display:flex;align-items:center;gap:14px;min-width:0}
+.content{min-width:0;margin-top:28px;display:flex;flex-direction:column;gap:28px}
+.avatar{
+  position:relative;
+  flex:0 0 auto;
+  display:grid;
+  place-items:center;
+  width:64px;
+  height:64px;
+  border:1px solid var(--border-strong);
+  border-radius:50%;
+  background:var(--accent-soft);
+  overflow:hidden;
+  font-size:24px;
+  font-weight:650;
+  letter-spacing:0;
+  color:#fff;
+  line-height:1;
 }
-.hero h1{
+.avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.avatar-initials{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.28)}
+.ident{min-width:0;flex:1}
+.ident h1{
   margin:0;
-  font-size:clamp(27px,7.4vw,34px);
-  line-height:1.24;
+  font-size:clamp(24px,6.6vw,30px);
+  line-height:1.22;
   font-weight:650;
   letter-spacing:.01em;
+  overflow-wrap:anywhere;
 }
 .now{
   display:inline-flex;
   align-items:center;
   gap:7px;
-  margin:12px 0 0;
-  padding:4px 11px 4px 9px;
+  margin:9px 0 0;
+  padding:3px 10px 3px 8px;
   border:1px solid var(--border);
   border-radius:999px;
   background:var(--card);
   color:var(--muted);
   font-size:12.5px;
   line-height:1.6;
+  max-width:100%;
+  overflow-wrap:anywhere;
 }
 .now::before{
   content:"";
@@ -116,10 +154,48 @@ main{
   box-shadow:0 0 0 3px var(--accent-soft);
 }
 .tagline{margin-top:16px;color:var(--muted);font-size:15px}
-.tagline p{margin:0 0 7px}
+.tagline p{margin:0 0 7px;overflow-wrap:anywhere}
 .tagline p:last-child{margin-bottom:0}
-section{margin-top:30px}
-.section-title{
+.tagline.typing p:last-child::after{
+  content:"";
+  display:inline-block;
+  width:2px;
+  height:1em;
+  margin-left:2px;
+  vertical-align:-2px;
+  background:var(--accent);
+  animation:caret 1s steps(1,end) infinite;
+}
+@keyframes caret{50%{opacity:0}}
+.clock-card{
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+  margin-top:18px;
+  padding:11px 13px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+}
+.clock-time{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:19px;
+  font-weight:600;
+  letter-spacing:.03em;
+  font-variant-numeric:tabular-nums;
+  line-height:1.35;
+}
+.clock-meta{
+  display:flex;
+  gap:6px;
+  align-items:baseline;
+  color:var(--faint);
+  font-size:11.5px;
+  letter-spacing:.02em;
+}
+#sections{display:flex;flex-direction:column;gap:28px}
+h2.section-title{
   display:flex;
   align-items:center;
   gap:10px;
@@ -129,14 +205,13 @@ section{margin-top:30px}
   font-weight:600;
   letter-spacing:.14em;
 }
-.section-title::after{
+h2.section-title::after{
   content:"";
   flex:1;
   height:1px;
   background:var(--border);
 }
-.repo-list,.account-list{display:grid;gap:10px}
-.repo-list{grid-template-columns:1fr}
+.repo-list,.account-list,.link-list{display:grid;gap:10px;grid-template-columns:1fr}
 .repo{
   display:block;
   padding:14px 15px;
@@ -149,10 +224,20 @@ section{margin-top:30px}
   transition:background .18s ease,border-color .18s ease,transform .18s ease;
 }
 .repo:active{transform:scale(.994)}
-.repo-head{display:flex;align-items:baseline;gap:8px}
-.repo-title{font-size:15.5px;font-weight:600;letter-spacing:.01em}
-.repo-arrow{margin-left:auto;color:var(--accent);font-size:14px;opacity:.85}
-.repo-desc{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.6}
+.repo-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.repo-title{
+  font-size:15.5px;
+  font-weight:600;
+  letter-spacing:.01em;
+  min-width:0;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow-wrap:anywhere;
+}
+.repo-arrow{margin-left:auto;flex:0 0 auto;color:var(--accent);font-size:14px;opacity:.85}
+.repo-desc{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tag{
   padding:1px 8px;
@@ -163,7 +248,16 @@ section{margin-top:30px}
   font-size:11.5px;
   letter-spacing:.02em;
 }
-.account-list{grid-template-columns:1fr}
+.repo-meta{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 10px;
+  margin-top:9px;
+  color:var(--faint);
+  font-size:11.5px;
+  font-variant-numeric:tabular-nums;
+}
+.repo-meta .star{color:var(--accent);letter-spacing:.04em}
 .account{
   display:flex;
   align-items:center;
@@ -194,8 +288,15 @@ section{margin-top:30px}
   overflow:hidden;
 }
 .icon img{display:block;width:17px;height:17px;object-fit:contain;opacity:.92}
-.account-text{min-width:0;display:flex;flex-direction:column}
-.account-platform{font-size:14.5px;font-weight:550;line-height:1.4}
+.account-text{min-width:0;display:flex;flex-direction:column;flex:1}
+.account-platform{
+  font-size:14.5px;
+  font-weight:550;
+  line-height:1.4;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
 .account-handle{
   color:var(--muted);
   font-size:12px;
@@ -204,12 +305,115 @@ section{margin-top:30px}
   text-overflow:ellipsis;
   white-space:nowrap;
 }
+.link-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  padding:9px 11px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+  color:inherit;
+  text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.link-item:active{transform:scale(.994)}
+.link-item .icon{flex:0 0 26px;width:26px;height:26px;border-radius:8px;font-size:12px}
+.link-item .icon img{width:14px;height:14px}
+.link-name{min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-arrow{margin-left:auto;flex:0 0 auto;color:var(--accent);font-size:12.5px;opacity:.7}
+.text-block{
+  padding:14px 15px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.78;
+}
+.text-block p{margin:0 0 9px;overflow-wrap:anywhere}
+.text-block p:last-child{margin-bottom:0}
+.kv{
+  padding:4px 14px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+}
+.kv-row{
+  display:flex;
+  gap:14px;
+  justify-content:space-between;
+  align-items:baseline;
+  padding:9px 0;
+  border-bottom:1px solid var(--border);
+  font-size:13.5px;
+}
+.kv-row:last-child{border-bottom:0}
+.kv-label{color:var(--muted);flex:0 0 auto;max-width:46%}
+.kv-value{text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stack{
+  display:grid;
+  gap:13px;
+  padding:15px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+}
+.stack-row{display:grid;gap:6px}
+.stack-head{display:flex;align-items:baseline;gap:10px;font-size:13px}
+.stack-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stack-value{margin-left:auto;flex:0 0 auto;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.stack-track{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
+.stack-fill{
+  width:0;
+  height:100%;
+  border-radius:999px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  transition:width .8s cubic-bezier(.22,.61,.36,1);
+}
+.mc{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:11px 13px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--card);
+  box-shadow:var(--shadow);
+}
+.mc-icon{
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  overflow:hidden;
+  background:var(--accent-soft);
+}
+.mc-icon img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.mc-dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-left:2px}
+.mc.on .mc-dot{background:var(--ok);box-shadow:0 0 0 3px rgba(95,168,127,.16)}
+.mc-body{min-width:0;flex:1;display:flex;flex-direction:column}
+.mc-title{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-meta{color:var(--faint);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-count{
+  margin-left:auto;
+  flex:0 0 auto;
+  color:var(--muted);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 .site-footer{
   display:flex;
   flex-wrap:wrap;
   gap:4px 14px;
   align-items:baseline;
-  margin-top:34px;
   padding-top:16px;
   border-top:1px solid var(--border);
   color:var(--muted);
@@ -217,10 +421,56 @@ section{margin-top:30px}
 }
 .site-footer .updated{margin-left:auto;font-variant-numeric:tabular-nums}
 @media (hover:hover){
-  .repo:hover,.account:hover{background:var(--card-hover);border-color:rgba(127,168,160,.42);transform:translateY(-1px)}
+  .repo:hover,.account:hover,.link-item:hover{background:var(--card-hover);border-color:rgba(127,168,160,.42);transform:translateY(-1px)}
 }
 @media (min-width:560px){
   .account-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .link-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:600px){
+  main{padding:calc(38px + env(safe-area-inset-top)) 30px calc(42px + env(safe-area-inset-bottom))}
+  .avatar{width:74px;height:74px;font-size:27px}
+  .tagline{font-size:15.5px;margin-top:18px}
+  .content,#sections{gap:34px}
+  .content{margin-top:34px}
+  .repo{padding:16px 17px}
+}
+@media (min-width:900px){
+  main{padding:calc(52px + env(safe-area-inset-top)) 40px calc(56px + env(safe-area-inset-bottom))}
+  .layout{
+    display:grid;
+    grid-template-columns:308px minmax(0,1fr);
+    gap:38px;
+    align-items:start;
+  }
+  .rail{
+    position:sticky;
+    top:36px;
+    align-self:start;
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+    min-width:0;
+  }
+  .profile{display:flex;flex-direction:column;align-items:flex-start;gap:15px}
+  .avatar{width:86px;height:86px;font-size:32px}
+  .ident{flex:none;width:100%}
+  .ident h1{font-size:31px}
+  .now{margin-top:10px}
+  #tagline{margin-top:0}
+  .clock-card{margin-top:0}
+  #accounts-section{margin-top:2px}
+  #accounts-section .account-list{grid-template-columns:1fr}
+  .content,#sections{gap:30px}
+  .content{margin-top:0}
+  .repo-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .link-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .repo{padding:16px 17px}
+}
+@media (min-width:1280px){
+  main{padding-left:48px;padding-right:48px}
+  .layout{grid-template-columns:336px minmax(0,1fr);gap:48px}
+  .repo-list{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
@@ -230,23 +480,38 @@ section{margin-top:30px}
 <body>
 <main id="app">
   <div class="notice" id="notice" hidden></div>
-  <header class="hero">
-    <h1 id="name" hidden></h1>
-    <p class="now" id="now" hidden></p>
-    <div class="tagline" id="tagline"></div>
-  </header>
-  <section id="repos-section" hidden>
-    <h2 class="section-title">仓库</h2>
-    <div class="repo-list" id="repos"></div>
-  </section>
-  <section id="accounts-section" hidden>
-    <h2 class="section-title">找到我</h2>
-    <div class="account-list" id="accounts"></div>
-  </section>
-  <footer class="site-footer" id="footer" hidden>
-    <span id="footer-text"></span>
-    <span class="updated" id="updated" hidden></span>
-  </footer>
+  <div class="layout">
+    <aside class="rail">
+      <div class="profile">
+        <div class="avatar" id="avatar"></div>
+        <div class="ident">
+          <h1 id="name">个人主页</h1>
+          <p class="now" id="now" hidden></p>
+        </div>
+      </div>
+      <div class="tagline" id="tagline" hidden></div>
+      <div class="clock-card" id="clock" hidden>
+        <span class="clock-time" id="clock-time">--:--:--</span>
+        <span class="clock-meta"><span id="clock-date"></span><span>·</span><span>上海</span></span>
+      </div>
+    </aside>
+    <div class="content">
+      <section id="mc-section" hidden></section>
+      <section id="repos-section" hidden>
+        <h2 class="section-title">仓库</h2>
+        <div class="repo-list" id="repos"></div>
+      </section>
+      <div id="sections"></div>
+      <section id="accounts-section" hidden>
+        <h2 class="section-title">找到我</h2>
+        <div class="account-list" id="accounts"></div>
+      </section>
+      <footer class="site-footer" id="footer" hidden>
+        <span id="footer-text"></span>
+        <span class="updated" id="updated" hidden></span>
+      </footer>
+    </div>
+  </div>
 </main>
 <script>
 const SAMPLE = {
@@ -254,32 +519,19 @@ const SAMPLE = {
   tagline: ["content.json 没读到，先显示这段占位内容。"],
   repos: [],
   accounts: [
-    { platform: "GitHub", handle: "@xiaohezawa", url: "https://github.com/xiaohezawa" }
+    { platform: "GitHub", handle: "@xiaohezawa", url: "https://github.com/xiaohezawa", icon: "github.png" }
   ]
 };
 const ICONS = {};
-
-function iconSrc(name){
-  const file = String(name).trim().replace(/^\.?\//, "");
-  if (ICONS[file]) return ICONS[file];
-  return file.indexOf("/") > -1 ? file : "icons/" + file;
-}
-
-function initial(text){
-  const value = String(text == null ? "" : text).trim();
-  if (!value) return "?";
-  const han = value.match(/[\u4e00-\u9fa5]/);
-  return han ? han[0] : value.charAt(0).toUpperCase();
-}
+const GH_TTL = 1800000;
+const GH_PREFIX = "ghmeta.v1.";
 
 function text(value){
   return typeof value === "string" ? value.trim() : "";
 }
 
 function lines(value){
-  if (Array.isArray(value)) {
-    return value.map(text).filter(Boolean);
-  }
+  if (Array.isArray(value)) return value.map(text).filter(Boolean);
   return text(value).split("\n").map(function(part){ return part.trim(); }).filter(Boolean);
 }
 
@@ -292,17 +544,66 @@ function safeUrl(value){
 }
 
 function show(node, visible){
-  if (visible) {
-    node.removeAttribute("hidden");
-  } else {
-    node.setAttribute("hidden", "");
+  if (!node) return;
+  if (visible) node.removeAttribute("hidden");
+  else node.setAttribute("hidden", "");
+}
+
+function initial(value){
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return "?";
+  const han = raw.match(/[\u4e00-\u9fa5]/);
+  return han ? han[0] : raw.charAt(0).toUpperCase();
+}
+
+function pad2(n){
+  return (n < 10 ? "0" : "") + n;
+}
+
+function hue(value){
+  const raw = String(value || "");
+  let h = 7;
+  for (let i = 0; i < raw.length; i++) h = (h * 31 + raw.charCodeAt(i)) % 360;
+  return 150 + (h % 70);
+}
+
+function gradient(value){
+  const h = hue(value);
+  return "linear-gradient(142deg,hsl(" + h + ",26%,36%),hsl(" + ((h + 38) % 360) + ",22%,23%))";
+}
+
+function assetSrc(name, dir){
+  const file = text(name).replace(/^\.?\//, "");
+  if (!file) return "";
+  if (ICONS[file]) return ICONS[file];
+  if (file.indexOf("/") > -1) return file;
+  return dir + "/" + file;
+}
+
+function iconInto(box, name, label){
+  box.className = "icon";
+  box.textContent = "";
+  const src = assetSrc(name, "icons");
+  if (!src){
+    box.textContent = initial(label);
+    return;
   }
+  const img = document.createElement("img");
+  img.alt = "";
+  img.decoding = "async";
+  img.loading = "lazy";
+  img.addEventListener("error", function(){
+    if (img.parentNode) img.parentNode.removeChild(img);
+    box.textContent = initial(label);
+  });
+  img.src = src;
+  box.appendChild(img);
 }
 
 function renderNotice(message){
   const notice = document.getElementById("notice");
   notice.textContent = "";
-  if (!message) {
+  if (!message){
     show(notice, false);
     return;
   }
@@ -315,53 +616,141 @@ function renderNotice(message){
   show(notice, true);
 }
 
+function renderAvatar(data){
+  const box = document.getElementById("avatar");
+  const name = text(data.name) || "个人主页";
+  box.className = "avatar";
+  box.textContent = "";
+  box.removeAttribute("style");
+  const src = assetSrc(data.avatar, "avatar");
+  if (!src){
+    paintInitials();
+    return;
+  }
+  const img = document.createElement("img");
+  img.alt = name;
+  img.decoding = "async";
+  img.addEventListener("error", paintInitials);
+  img.src = src;
+  box.appendChild(img);
+
+  function paintInitials(){
+    box.className = "avatar avatar-initials";
+    box.textContent = "";
+    box.style.background = gradient(name);
+    const span = document.createElement("span");
+    span.textContent = initial(name);
+    box.appendChild(span);
+  }
+}
+
+function renderTagline(value){
+  const box = document.getElementById("tagline");
+  box.textContent = "";
+  box.classList.remove("typing");
+  const parts = lines(value);
+  show(box, parts.length > 0);
+  if (!parts.length) return;
+  const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce){
+    parts.forEach(function(line){
+      const p = document.createElement("p");
+      p.textContent = line;
+      box.appendChild(p);
+    });
+    return;
+  }
+  let pi = 0;
+  let ci = 0;
+  let current = document.createElement("p");
+  box.appendChild(current);
+  box.classList.add("typing");
+  function tick(){
+    const line = parts[pi];
+    if (ci < line.length){
+      current.textContent = line.slice(0, ++ci);
+      setTimeout(tick, 18);
+      return;
+    }
+    if (pi < parts.length - 1){
+      pi += 1;
+      ci = 0;
+      current = document.createElement("p");
+      box.appendChild(current);
+      setTimeout(tick, 240);
+      return;
+    }
+    box.classList.remove("typing");
+  }
+  setTimeout(tick, 200);
+}
+
+function buildCard(item, requireUrl){
+  if (!item || typeof item !== "object") return null;
+  const url = safeUrl(item.url);
+  if (requireUrl && !url) return null;
+  const title = text(item.title) || text(item.desc) || (url ? url.replace(/^https?:\/\//i, "") : "");
+  if (!title) return null;
+  const card = document.createElement(url ? "a" : "div");
+  card.className = "repo";
+  if (url){
+    card.href = url;
+    if (/^https?:\/\//i.test(url)){
+      card.target = "_blank";
+      card.rel = "noopener noreferrer";
+    }
+  }
+  const head = document.createElement("div");
+  head.className = "repo-head";
+  const name = document.createElement("span");
+  name.className = "repo-title";
+  name.textContent = title;
+  head.appendChild(name);
+  if (url){
+    const arrow = document.createElement("span");
+    arrow.className = "repo-arrow";
+    arrow.textContent = "→";
+    head.appendChild(arrow);
+  }
+  card.appendChild(head);
+  const desc = text(item.desc);
+  if (desc && desc !== title){
+    const p = document.createElement("p");
+    p.className = "repo-desc";
+    p.textContent = desc;
+    card.appendChild(p);
+  }
+  const tags = (Array.isArray(item.tags) ? item.tags : []).map(text).filter(Boolean);
+  if (tags.length){
+    const box = document.createElement("div");
+    box.className = "tags";
+    tags.forEach(function(label){
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = label;
+      box.appendChild(tag);
+    });
+    card.appendChild(box);
+  }
+  return card;
+}
+
 function renderRepos(list){
   const section = document.getElementById("repos-section");
   const wrap = document.getElementById("repos");
   wrap.textContent = "";
   const items = (Array.isArray(list) ? list : []).filter(function(item){
-    return item && typeof item === "object" && (text(item.title) || text(item.desc)) && safeUrl(item.url);
+    return item && typeof item === "object";
   });
-  show(section, items.length > 0);
-  if (!items.length) return;
+  const entries = [];
   items.forEach(function(item){
-    const card = document.createElement("a");
-    card.className = "repo";
-    card.href = safeUrl(item.url);
-    card.target = "_blank";
-    card.rel = "noopener noreferrer";
-    const head = document.createElement("div");
-    head.className = "repo-head";
-    const title = document.createElement("span");
-    title.className = "repo-title";
-    title.textContent = text(item.title) || text(item.url);
-    const arrow = document.createElement("span");
-    arrow.className = "repo-arrow";
-    arrow.textContent = "→";
-    head.appendChild(title);
-    head.appendChild(arrow);
-    card.appendChild(head);
-    const desc = text(item.desc);
-    if (desc) {
-      const p = document.createElement("p");
-      p.className = "repo-desc";
-      p.textContent = desc;
-      card.appendChild(p);
-    }
-    const tags = (Array.isArray(item.tags) ? item.tags : []).map(text).filter(Boolean);
-    if (tags.length) {
-      const box = document.createElement("div");
-      box.className = "tags";
-      tags.forEach(function(name){
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = name;
-        box.appendChild(tag);
-      });
-      card.appendChild(box);
-    }
+    const card = buildCard(item, true);
+    if (!card) return;
     wrap.appendChild(card);
+    entries.push({ card: card, url: safeUrl(item.url) });
   });
+  show(section, entries.length > 0);
+  return entries;
 }
 
 function renderAccounts(list){
@@ -374,31 +763,17 @@ function renderAccounts(list){
   show(section, items.length > 0);
   if (!items.length) return;
   items.forEach(function(item){
+    const url = safeUrl(item.url);
     const link = document.createElement("a");
     link.className = "account";
-    link.href = safeUrl(item.url);
-    if (/^https?:\/\//i.test(safeUrl(item.url))) {
+    link.href = url;
+    if (/^https?:\/\//i.test(url)){
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     }
     const badge = document.createElement("span");
-    badge.className = "icon";
-    const icon = text(item.icon);
     const platform = text(item.platform) || text(item.handle);
-    if (icon) {
-      const img = document.createElement("img");
-      img.alt = "";
-      img.decoding = "async";
-      img.loading = "lazy";
-      img.addEventListener("error", function(){
-        img.remove();
-        badge.textContent = initial(platform);
-      });
-      img.src = iconSrc(icon);
-      badge.appendChild(img);
-    } else {
-      badge.textContent = initial(platform);
-    }
+    iconInto(badge, text(item.icon), platform);
     const box = document.createElement("span");
     box.className = "account-text";
     const name = document.createElement("span");
@@ -406,7 +781,7 @@ function renderAccounts(list){
     name.textContent = platform;
     box.appendChild(name);
     const handle = text(item.handle);
-    if (handle) {
+    if (handle){
       const sub = document.createElement("span");
       sub.className = "account-handle";
       sub.textContent = handle;
@@ -418,26 +793,365 @@ function renderAccounts(list){
   });
 }
 
+function makeBlock(title, node){
+  const section = document.createElement("section");
+  section.className = "block";
+  if (title){
+    const head = document.createElement("h2");
+    head.className = "section-title";
+    head.textContent = title;
+    section.appendChild(head);
+  }
+  section.appendChild(node);
+  return section;
+}
+
+function textBlock(item, title){
+  const raw = text(item.body) || text(item.text) || (Array.isArray(item.items) ? item.items.map(text).filter(Boolean).join("\n") : "");
+  if (!raw) return null;
+  const box = document.createElement("div");
+  box.className = "text-block";
+  raw.split("\n").map(function(part){ return part.trim(); }).filter(Boolean).forEach(function(part){
+    const p = document.createElement("p");
+    p.textContent = part;
+    box.appendChild(p);
+  });
+  return makeBlock(title, box);
+}
+
+function linkBlock(item, title){
+  const list = (Array.isArray(item.items) ? item.items : []).filter(function(entry){
+    return entry && typeof entry === "object" && safeUrl(entry.url) && (text(entry.name) || text(entry.title));
+  });
+  if (!list.length) return null;
+  const box = document.createElement("div");
+  box.className = "link-list";
+  list.forEach(function(entry){
+    const url = safeUrl(entry.url);
+    const link = document.createElement("a");
+    link.className = "link-item";
+    link.href = url;
+    if (/^https?:\/\//i.test(url)){
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    const badge = document.createElement("span");
+    const name = text(entry.name) || text(entry.title);
+    iconInto(badge, text(entry.icon), name);
+    const label = document.createElement("span");
+    label.className = "link-name";
+    label.textContent = name;
+    const arrow = document.createElement("span");
+    arrow.className = "link-arrow";
+    arrow.textContent = "→";
+    link.appendChild(badge);
+    link.appendChild(label);
+    link.appendChild(arrow);
+    box.appendChild(link);
+  });
+  return makeBlock(title, box);
+}
+
+function listBlock(item, title){
+  const rows = (Array.isArray(item.items) ? item.items : []).filter(function(entry){
+    return entry && typeof entry === "object" && (text(entry.label) || text(entry.value));
+  });
+  if (!rows.length) return null;
+  const box = document.createElement("div");
+  box.className = "kv";
+  rows.forEach(function(entry){
+    const row = document.createElement("div");
+    row.className = "kv-row";
+    const label = document.createElement("span");
+    label.className = "kv-label";
+    label.textContent = text(entry.label);
+    const value = document.createElement("span");
+    value.className = "kv-value";
+    value.textContent = text(entry.value);
+    row.appendChild(label);
+    row.appendChild(value);
+    box.appendChild(row);
+  });
+  return makeBlock(title, box);
+}
+
+function cardBlock(item, title){
+  const list = Array.isArray(item.items) ? item.items : [];
+  const box = document.createElement("div");
+  box.className = "repo-list";
+  let count = 0;
+  list.forEach(function(entry){
+    const card = buildCard(entry, false);
+    if (!card) return;
+    box.appendChild(card);
+    count += 1;
+  });
+  if (!count) return null;
+  return makeBlock(title, box);
+}
+
+function stackBlock(item, title){
+  const rows = (Array.isArray(item.items) ? item.items : []).filter(function(entry){
+    return entry && typeof entry === "object" && text(entry.label);
+  });
+  if (!rows.length) return null;
+  const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const box = document.createElement("div");
+  box.className = "stack";
+  const fills = [];
+  rows.forEach(function(entry){
+    const percent = Math.max(0, Math.min(100, Number(entry.value)));
+    const safe = isFinite(percent) ? percent : 0;
+    const row = document.createElement("div");
+    row.className = "stack-row";
+    const head = document.createElement("div");
+    head.className = "stack-head";
+    const label = document.createElement("span");
+    label.className = "stack-label";
+    label.textContent = text(entry.label);
+    const value = document.createElement("span");
+    value.className = "stack-value";
+    value.textContent = typeof entry.value === "string" && !/%$/.test(entry.value) ? text(entry.value) : safe + "%";
+    head.appendChild(label);
+    head.appendChild(value);
+    const track = document.createElement("div");
+    track.className = "stack-track";
+    const fill = document.createElement("div");
+    fill.className = "stack-fill";
+    if (reduce) fill.style.width = safe + "%";
+    else fills.push({ node: fill, width: safe });
+    track.appendChild(fill);
+    row.appendChild(head);
+    row.appendChild(track);
+    box.appendChild(row);
+  });
+  if (fills.length){
+    const paint = function(){
+      fills.forEach(function(entry){ entry.node.style.width = entry.width + "%"; });
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(function(){ setTimeout(paint, 60); });
+    else paint();
+  }
+  return makeBlock(title, box);
+}
+
+function renderSections(list){
+  const host = document.getElementById("sections");
+  host.textContent = "";
+  const items = Array.isArray(list) ? list : [];
+  let count = 0;
+  items.forEach(function(item){
+    if (!item || typeof item !== "object") return;
+    const type = text(item.type).toLowerCase();
+    const title = text(item.title);
+    let node = null;
+    if (type === "text") node = textBlock(item, title);
+    else if (type === "links") node = linkBlock(item, title);
+    else if (type === "list") node = listBlock(item, title);
+    else if (type === "cards") node = cardBlock(item, title);
+    else if (type === "stack") node = stackBlock(item, title);
+    if (!node) return;
+    host.appendChild(node);
+    count += 1;
+  });
+  show(host, count > 0);
+}
+
+function startClock(){
+  const card = document.getElementById("clock");
+  const timeNode = document.getElementById("clock-time");
+  const dateNode = document.getElementById("clock-date");
+  if (!card || !timeNode || !dateNode) return;
+  const days = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  function tick(){
+    const now = new Date(Date.now() + 8 * 3600000);
+    timeNode.textContent = pad2(now.getUTCHours()) + ":" + pad2(now.getUTCMinutes()) + ":" + pad2(now.getUTCSeconds());
+    dateNode.textContent = now.getUTCFullYear() + "." + pad2(now.getUTCMonth() + 1) + "." + pad2(now.getUTCDate()) + " " + days[now.getUTCDay()];
+  }
+  tick();
+  show(card, true);
+  setInterval(tick, 1000);
+}
+
+function fetchJson(url, ms){
+  return new Promise(function(resolve, reject){
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = setTimeout(function(){
+      if (ctrl) ctrl.abort();
+      reject(new Error("timeout"));
+    }, ms);
+    const options = { headers: { Accept: "application/vnd.github+json, application/json" } };
+    if (ctrl) options.signal = ctrl.signal;
+    fetch(url, options).then(function(response){
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).then(function(data){
+      clearTimeout(timer);
+      resolve(data);
+    }).catch(function(error){
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
+function cacheGet(key){
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (typeof parsed.t !== "number" || Date.now() - parsed.t > GH_TTL) return null;
+    return parsed.v && typeof parsed.v === "object" ? parsed.v : null;
+  } catch (error){
+    return null;
+  }
+}
+
+function cacheSet(key, value){
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), v: value }));
+  } catch (error){}
+}
+
+function ago(iso){
+  const stamp = Date.parse(iso);
+  if (!stamp) return "";
+  const diff = Date.now() - stamp;
+  if (diff < 0) return "";
+  const minute = 60000;
+  const hour = 3600000;
+  const day = 86400000;
+  if (diff < hour * 1.5) return Math.max(1, Math.round(diff / minute)) + " 分钟前";
+  if (diff < day) return Math.round(diff / hour) + " 小时前";
+  if (diff < day * 45) return Math.round(diff / day) + " 天前";
+  if (diff < day * 400) return Math.round(diff / (day * 30)) + " 个月前";
+  return Math.round(diff / (day * 365)) + " 年前";
+}
+
+function paintRepoStat(entry, info){
+  if (!entry || !entry.card || entry.card.querySelector(".repo-meta")) return;
+  const meta = document.createElement("div");
+  meta.className = "repo-meta";
+  if (typeof info.stars === "number" && info.stars >= 0){
+    const star = document.createElement("span");
+    star.className = "star";
+    star.textContent = "★ " + info.stars;
+    meta.appendChild(star);
+  }
+  const when = ago(info.pushed);
+  if (when){
+    const stamp = document.createElement("span");
+    stamp.textContent = when + "更新";
+    meta.appendChild(stamp);
+  }
+  if (meta.childNodes.length) entry.card.appendChild(meta);
+}
+
+function loadRepoStats(entries){
+  (Array.isArray(entries) ? entries : []).forEach(function(entry, index){
+    const match = String(entry.url || "").match(/^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)/i);
+    if (!match) return;
+    const owner = match[1];
+    const repo = match[2].replace(/\.git$/i, "").replace(/\/+$/, "");
+    const key = GH_PREFIX + (owner + "/" + repo).toLowerCase();
+    const cached = cacheGet(key);
+    if (cached){
+      paintRepoStat(entry, cached);
+      return;
+    }
+    setTimeout(function(){
+      fetchJson("https://api.github.com/repos/" + owner + "/" + repo, 7000).then(function(data){
+        if (!data || typeof data !== "object") return;
+        const info = {
+          stars: typeof data.stargazers_count === "number" ? data.stargazers_count : -1,
+          pushed: text(data.pushed_at)
+        };
+        cacheSet(key, info);
+        paintRepoStat(entry, info);
+      }).catch(function(){});
+    }, index * 180);
+  });
+}
+
+function renderMinecraft(cfg){
+  const section = document.getElementById("mc-section");
+  if (!section) return;
+  const server = cfg && typeof cfg === "object" ? text(cfg.server) : text(cfg);
+  if (!server) return;
+  const label = (cfg && typeof cfg === "object" ? text(cfg.label) : "") || server;
+  fetchJson("https://api.mcsrvstat.us/3/" + encodeURIComponent(server), 7000).then(function(data){
+    if (!data || typeof data !== "object" || typeof data.online !== "boolean") return;
+    const card = document.createElement("div");
+    card.className = "mc";
+    if (data.online) card.classList.add("on");
+    const picture = text(data.icon);
+    if (picture && /^data:image\//i.test(picture)){
+      const box = document.createElement("span");
+      box.className = "mc-icon";
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = picture;
+      box.appendChild(img);
+      card.appendChild(box);
+    }
+    const dot = document.createElement("span");
+    dot.className = "mc-dot";
+    card.appendChild(dot);
+    const body = document.createElement("span");
+    body.className = "mc-body";
+    const title = document.createElement("span");
+    title.className = "mc-title";
+    title.textContent = label;
+    body.appendChild(title);
+    const players = data.players && typeof data.players === "object" ? data.players : {};
+    const version = typeof data.version === "string" ? data.version : (data.version && text(data.version.name)) || "";
+    const bits = [data.online ? "在线" : "离线"];
+    if (version) bits.push("版本 " + version);
+    const meta = document.createElement("span");
+    meta.className = "mc-meta";
+    meta.textContent = bits.join(" · ");
+    body.appendChild(meta);
+    card.appendChild(body);
+    if (data.online && typeof players.online === "number"){
+      const count = document.createElement("span");
+      count.className = "mc-count";
+      count.textContent = players.online + (typeof players.max === "number" && players.max > 0 ? " / " + players.max : "") + " 人";
+      card.appendChild(count);
+    }
+    section.textContent = "";
+    section.appendChild(card);
+    show(section, true);
+  }).catch(function(){});
+}
+
+function placeAccounts(){
+  const section = document.getElementById("accounts-section");
+  const rail = document.querySelector(".rail");
+  const anchor = document.getElementById("sections");
+  if (!section || !rail || !anchor) return;
+  if (typeof window.matchMedia === "function" && window.matchMedia("(min-width:900px)").matches){
+    if (section.parentNode !== rail) rail.appendChild(section);
+  } else if (section.previousElementSibling !== anchor){
+    anchor.parentNode.insertBefore(section, anchor.nextSibling);
+  }
+}
+
 function render(data){
   const name = text(data.name);
-  document.getElementById("name").textContent = name || "个人主页";
-  show(document.getElementById("name"), true);
+  const nameNode = document.getElementById("name");
+  nameNode.textContent = name || "个人主页";
   if (name) document.title = name;
-  const tagline = lines(data.tagline);
-  const taglineBox = document.getElementById("tagline");
-  taglineBox.textContent = "";
-  tagline.forEach(function(line){
-    const p = document.createElement("p");
-    p.textContent = line;
-    taglineBox.appendChild(p);
-  });
-  show(taglineBox, tagline.length > 0);
+  renderAvatar(data);
+  renderTagline(data.tagline);
+  placeAccounts();
   const now = text(data.now);
   const nowNode = document.getElementById("now");
   nowNode.textContent = now;
   show(nowNode, Boolean(now));
-  renderRepos(data.repos);
   renderAccounts(data.accounts);
+  const entries = renderRepos(data.repos);
+  renderSections(data.sections);
   const footerText = text(data.footer);
   const updated = text(data.updated);
   document.getElementById("footer-text").textContent = footerText;
@@ -445,11 +1159,12 @@ function render(data){
   updatedNode.textContent = updated ? "更新于 " + updated : "";
   show(updatedNode, Boolean(updated));
   show(document.getElementById("footer"), Boolean(footerText || updated));
-  const description = tagline.join(" ");
-  if (description) {
+  const description = lines(data.tagline).join(" ");
+  if (description){
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute("content", description.slice(0, 160));
   }
+  return entries;
 }
 
 async function resolveContent(){
@@ -459,7 +1174,7 @@ async function resolveContent(){
     const data = await response.json();
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("content.json 不是对象");
     return { data: data, failed: false, message: "" };
-  } catch (error) {
+  } catch (error){
     const reason = error && error.message ? error.message : "未知错误";
     return {
       data: SAMPLE,
@@ -472,7 +1187,15 @@ async function resolveContent(){
 (async function(){
   const result = await resolveContent();
   renderNotice(result.failed ? result.message : "");
-  render(result.data);
+  const entries = render(result.data);
+  startClock();
+  loadRepoStats(entries);
+  renderMinecraft(result.data.minecraft);
+  if (typeof window.matchMedia === "function"){
+    const wide = window.matchMedia("(min-width:900px)");
+    if (wide.addEventListener) wide.addEventListener("change", placeAccounts);
+    else if (wide.addListener) wide.addListener(placeAccounts);
+  }
 })();
 </script>
 </body>
