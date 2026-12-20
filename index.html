@@ -197,7 +197,7 @@ main{
   object-fit:cover;
   object-position:center;
   transform:translate(-50%,-50%) scale(1.14);
-  filter:blur(var(--bg-blur)) saturate(1.08);
+  filter:var(--bg-filter, blur(var(--bg-blur)) saturate(1.08));
 }
 #pagebg::after{
   content:"";
@@ -1603,7 +1603,10 @@ function applyTheme(theme){
   var glassBlur = conf.blur != null ? Number(conf.blur) : NaN;
   if (isFinite(glassBlur)) root.style.setProperty("--glass-blur", Math.min(40, Math.max(0, glassBlur)) + "px");
   var bgBlur = conf.bgBlur != null ? Number(conf.bgBlur) : NaN;
-  if (isFinite(bgBlur)) root.style.setProperty("--bg-blur", Math.min(60, Math.max(0, bgBlur)) + "px");
+  if (isFinite(bgBlur)){
+    root.style.setProperty("--bg-blur", Math.min(60, Math.max(0, bgBlur)) + "px");
+    root.style.setProperty("--bg-filter", bgBlur > 0 ? "blur(" + Math.min(60, bgBlur) + "px) saturate(1.08)" : "none");
+  }
   var veil = conf.veil != null ? Number(conf.veil) : NaN;
   if (isFinite(veil)) root.style.setProperty("--veil-alpha", String(Math.min(0.95, Math.max(0, veil))));
   BG.theme = conf;

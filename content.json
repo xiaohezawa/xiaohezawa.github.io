@@ -19,7 +19,8 @@
       "count": false,
       "avatar": "none"
     },
-    "veil": 0.5
+    "veil": 0.5,
+    "bgBlur": 0
   },
   "sources": {
     "clock": {
