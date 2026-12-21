@@ -8,7 +8,6 @@
   },
   "theme": {
     "preset": "dark",
-    "accent": "#7fa8a0",
     "radius": 1,
     "space": 1,
     "enhance": {
@@ -19,7 +18,6 @@
       "count": false,
       "avatar": "none"
     },
-    "veil": 0.5,
     "bgBlur": 0
   },
   "sources": {
@@ -50,7 +48,9 @@
           "path": "players.online"
         },
         "max": {
-          "path": "players.max"
+          "path": "players.max",
+          "min": 0,
+          "fallback": null
         },
         "version": {
           "path": [
@@ -265,7 +265,9 @@
           "path": "players.online"
         },
         "max": {
-          "path": "players.max"
+          "path": "players.max",
+          "min": 0,
+          "fallback": null
         },
         "version": {
           "path": [
@@ -303,7 +305,9 @@
           "path": "players.online"
         },
         "max": {
-          "path": "players.max"
+          "path": "players.max",
+          "min": 0,
+          "fallback": null
         },
         "version": {
           "path": [
@@ -341,7 +345,9 @@
           "path": "players.online"
         },
         "max": {
-          "path": "players.max"
+          "path": "players.max",
+          "min": 0,
+          "fallback": null
         },
         "version": {
           "path": [
@@ -379,7 +385,9 @@
           "path": "players.online"
         },
         "max": {
-          "path": "players.max"
+          "path": "players.max",
+          "min": 0,
+          "fallback": null
         },
         "version": {
           "path": [
@@ -406,7 +414,7 @@
         {
           "type": "group",
           "layout": "row",
-          "gap": 6,
+          "gap": 10,
           "align": "baseline",
           "children": [
             {
@@ -417,11 +425,7 @@
             {
               "type": "text",
               "style": "nano",
-              "content": "·"
-            },
-            {
-              "type": "text",
-              "style": "nano",
+              "tone": "faint",
               "content": "上海"
             }
           ]
@@ -442,23 +446,22 @@
               "label": "${name}",
               "fallback": "${name}",
               "shape": "rounded",
-              "size": 34,
-              "radius": 9,
+              "size": 32,
+              "radius": 8,
               "pixel": true,
               "color": true
             },
             {
               "type": "group",
               "layout": "col",
-              "gap": 0,
+              "gap": 3,
               "grow": true,
               "children": [
                 {
                   "type": "group",
                   "layout": "row",
-                  "gap": 4,
+                  "gap": 8,
                   "align": "center",
-                  "wrap": true,
                   "children": [
                     {
                       "type": "text",
@@ -469,13 +472,9 @@
                     {
                       "type": "text",
                       "style": "nano",
-                      "when": "host",
-                      "content": [
-                        {
-                          "content": "${host}",
-                          "prefix": "· "
-                        }
-                      ],
+                      "tone": "faint",
+                      "when": "version",
+                      "content": "${version}",
                       "nowrap": true
                     },
                     {
@@ -509,19 +508,55 @@
                   ]
                 },
                 {
-                  "type": "text",
-                  "style": "nano",
-                  "when": "live",
-                  "sep": " · ",
-                  "content": [
-                    "${version}",
+                  "type": "group",
+                  "layout": "row",
+                  "gap": 10,
+                  "align": "baseline",
+                  "children": [
                     {
-                      "content": [
-                        "${players}",
-                        "${max}"
+                      "type": "text",
+                      "style": "nano",
+                      "tone": "faint",
+                      "when": "host",
+                      "content": "${host}",
+                      "nowrap": true
+                    },
+                    {
+                      "type": "text",
+                      "style": "nano",
+                      "when": [
+                        "live",
+                        "max"
                       ],
-                      "sep": " / ",
-                      "suffix": " 人"
+                      "content": [
+                        {
+                          "content": [
+                            "${players}",
+                            "${max}"
+                          ],
+                          "sep": " / ",
+                          "suffix": " 人"
+                        }
+                      ],
+                      "push": true,
+                      "nowrap": true
+                    },
+                    {
+                      "type": "text",
+                      "style": "nano",
+                      "when": [
+                        "live",
+                        "!max"
+                      ],
+                      "content": [
+                        {
+                          "content": "${players}",
+                          "suffix": " 人"
+                        }
+                      ],
+                      "suffix": " 人",
+                      "push": true,
+                      "nowrap": true
                     }
                   ]
                 }
@@ -536,89 +571,94 @@
         {
           "type": "group",
           "layout": "row",
-          "gap": 12,
-          "align": "center",
+          "gap": 10,
+          "align": "baseline",
           "children": [
             {
-              "type": "icon",
-              "glyph": "${wx.icon}",
-              "label": "天气",
-              "box": 34,
-              "radius": 9,
-              "font": 18,
-              "when": "ok"
+              "type": "text",
+              "style": "strong",
+              "content": "上海天气",
+              "nowrap": true,
+              "grow": true
             },
             {
-              "type": "icon",
-              "label": "天气",
-              "box": 34,
-              "radius": 9,
-              "when": "!ok"
+              "type": "text",
+              "style": "mono",
+              "tone": "accent",
+              "when": "ok",
+              "content": [
+                {
+                  "content": "${temp}",
+                  "suffix": " °C"
+                }
+              ],
+              "suffix": " °C"
             },
             {
-              "type": "group",
-              "layout": "col",
-              "gap": 0,
-              "grow": true,
-              "children": [
+              "type": "text",
+              "style": "mono",
+              "tone": "idle",
+              "when": "!ok",
+              "content": "—"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 10,
+          "align": "baseline",
+          "when": "ok",
+          "children": [
+            {
+              "type": "text",
+              "style": "nano",
+              "content": "${wx.text}"
+            },
+            {
+              "type": "text",
+              "style": "nano",
+              "tone": "faint",
+              "content": [
                 {
-                  "type": "text",
-                  "style": "strong",
-                  "content": "上海天气",
-                  "nowrap": true
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "when": "ok",
-                  "sep": " · ",
                   "content": [
-                    "${wx.text}",
-                    {
-                      "content": [
-                        "${min}",
-                        "${max}"
-                      ],
-                      "sep": "~",
-                      "suffix": "°C"
-                    },
-                    {
-                      "content": "${feels}",
-                      "prefix": "体感 ",
-                      "suffix": "°C"
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取中",
-                  "when": "pending"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取失败",
-                  "when": "!ok"
+                    "${min}",
+                    "${max}"
+                  ],
+                  "sep": "~",
+                  "suffix": "°C"
                 }
               ]
             },
             {
-              "type": "metric",
-              "label": "气温",
-              "value": "${temp}",
-              "unit": "°C",
-              "tone": "${quality}",
-              "when": "ok"
-            },
-            {
-              "type": "metric",
-              "label": "气温",
-              "value": "—",
-              "tone": "idle",
-              "when": "!ok"
+              "type": "text",
+              "style": "nano",
+              "tone": "faint",
+              "content": [
+                {
+                  "content": "${feels}",
+                  "suffix": "°C"
+                }
+              ],
+              "prefix": "体感 ",
+              "suffix": "°C",
+              "push": true
             }
           ]
+        },
+        {
+          "type": "text",
+          "style": "nano",
+          "tone": "faint",
+          "content": "读取中",
+          "when": "pending"
+        },
+        {
+          "type": "text",
+          "style": "nano",
+          "tone": "faint",
+          "content": "读取失败",
+          "when": "!ok"
         }
       ]
     },
@@ -627,71 +667,85 @@
         {
           "type": "group",
           "layout": "row",
-          "gap": 12,
-          "align": "center",
+          "gap": 10,
+          "align": "baseline",
           "children": [
             {
-              "type": "icon",
-              "glyph": "MC",
-              "box": 34,
-              "radius": 9,
-              "font": 13
+              "type": "text",
+              "style": "strong",
+              "content": "MC 新 issue",
+              "nowrap": true,
+              "grow": true
             },
             {
-              "type": "group",
-              "layout": "col",
-              "gap": 0,
-              "grow": true,
-              "children": [
+              "type": "text",
+              "style": "mono",
+              "tone": "accent",
+              "when": "ok",
+              "content": [
                 {
-                  "type": "text",
-                  "style": "strong",
-                  "content": "MC 新 issue",
-                  "nowrap": true
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "when": "ok",
-                  "sep": " · ",
-                  "content": [
-                    "近 24 小时",
-                    {
-                      "content": "${key}",
-                      "prefix": "最新 "
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取中",
-                  "when": "pending"
-                },
-                {
-                  "type": "text",
-                  "style": "nano",
-                  "content": "读取失败",
-                  "when": "!ok"
+                  "content": "${count}",
+                  "suffix": " 条"
                 }
-              ]
+              ],
+              "suffix": " 条"
             },
             {
-              "type": "metric",
-              "label": "新增",
-              "value": "${count}",
-              "unit": "条",
-              "tone": "${quality}",
-              "when": "ok"
-            },
-            {
-              "type": "metric",
-              "label": "新增",
-              "value": "—",
+              "type": "text",
+              "style": "mono",
               "tone": "idle",
-              "when": "!ok"
+              "when": "!ok",
+              "content": "—"
             }
           ]
+        },
+        {
+          "type": "group",
+          "layout": "row",
+          "gap": 10,
+          "align": "baseline",
+          "when": "ok",
+          "children": [
+            {
+              "type": "text",
+              "style": "nano",
+              "tone": "faint",
+              "content": "近 24 小时"
+            },
+            {
+              "type": "text",
+              "style": "nano",
+              "content": "${key}",
+              "prefix": "最新 ",
+              "push": true,
+              "nowrap": true
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "style": "nano",
+          "tone": "faint",
+          "content": "读取中",
+          "when": "pending"
+        },
+        {
+          "type": "text",
+          "style": "nano",
+          "tone": "faint",
+          "content": "读取失败",
+          "when": "!ok"
+        }
+      ]
+    },
+    "footStamp": {
+      "source": "clock",
+      "template": [
+        {
+          "type": "text",
+          "style": "nano",
+          "tone": "muted",
+          "content": "实时数据刷新于 ${date}"
         }
       ]
     }
@@ -720,50 +774,56 @@
           "children": [
             {
               "type": "group",
-              "layout": "row",
+              "layout": "col",
               "gap": 14,
-              "align": "center",
-              "wideLayout": "col",
-              "gapLg": 15,
+              "surface": "card",
+              "pad": "18px 17px",
               "children": [
                 {
-                  "type": "image",
-                  "avatar": true,
-                  "src": "${meta.avatar}",
-                  "fallback": "Xiaohez",
-                  "label": "Xiaohez",
-                  "shape": "circle",
-                  "size": 64,
-                  "sizeMd": 74,
-                  "sizeLg": 86
-                },
-                {
                   "type": "group",
-                  "layout": "col",
-                  "gap": 9,
-                  "gapLg": 10,
-                  "grow": true,
+                  "layout": "row",
+                  "gap": 16,
+                  "align": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "style": "title",
-                      "content": "Xiaohez"
+                      "type": "image",
+                      "avatar": true,
+                      "src": "${meta.avatar}",
+                      "fallback": "Xiaohez",
+                      "label": "Xiaohez",
+                      "shape": "circle",
+                      "size": 72,
+                      "sizeMd": 74,
+                      "sizeLg": 86
                     },
                     {
-                      "type": "chip",
-                      "content": "活着",
-                      "dot": true,
-                      "alignSelf": "start"
+                      "type": "group",
+                      "layout": "col",
+                      "gap": 9,
+                      "gapLg": 10,
+                      "grow": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "title",
+                          "content": "Xiaohez"
+                        },
+                        {
+                          "type": "chip",
+                          "content": "活着",
+                          "dot": true,
+                          "alignSelf": "start"
+                        }
+                      ]
                     }
                   ]
+                },
+                {
+                  "type": "text",
+                  "style": "muted",
+                  "content": "写了写 Minecraft 模组和小工具"
                 }
-              ],
-              "cls": "hero"
-            },
-            {
-              "type": "text",
-              "style": "muted",
-              "content": "写了写 Minecraft 模组和小工具\n"
+              ]
             },
             {
               "type": "group",
@@ -945,15 +1005,13 @@
                 },
                 {
                   "type": "group",
-                  "layout": "grid",
-                  "columns": 1,
-                  "columnsLg": 1,
-                  "gap": 10,
+                  "layout": "col",
+                  "gap": 0,
+                  "surface": "list",
+                  "pad": "2px 15px",
                   "children": [
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
                       "children": [
                         {
                           "type": "use",
@@ -964,8 +1022,6 @@
                     },
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
                       "children": [
                         {
                           "type": "use",
@@ -976,8 +1032,6 @@
                     },
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
                       "children": [
                         {
                           "type": "use",
@@ -988,8 +1042,6 @@
                     },
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
                       "children": [
                         {
                           "type": "use",
@@ -1000,8 +1052,6 @@
                     },
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
                       "children": [
                         {
                           "type": "use",
@@ -1012,9 +1062,6 @@
                     },
                     {
                       "type": "group",
-                      "surface": "card",
-                      "pad": "11px 13px",
-                      "href": "https://bugs.mojang.com/browse/MC",
                       "children": [
                         {
                           "type": "use",
@@ -1309,21 +1356,6 @@
             },
             {
               "type": "group",
-              "layout": "row",
-              "gap": 14,
-              "align": "baseline",
-              "topRule": 16,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "micro",
-                  "content": "2026-12-20",
-                  "push": true
-                }
-              ]
-            },
-            {
-              "type": "group",
               "layout": "col",
               "gap": 12,
               "children": [
@@ -1455,6 +1487,20 @@
                 }
               ],
               "wideHidden": true
+            },
+            {
+              "type": "group",
+              "layout": "row",
+              "gap": 14,
+              "align": "baseline",
+              "topRule": 16,
+              "children": [
+                {
+                  "type": "use",
+                  "ref": "footStamp",
+                  "source": "clock"
+                }
+              ]
             }
           ]
         }
