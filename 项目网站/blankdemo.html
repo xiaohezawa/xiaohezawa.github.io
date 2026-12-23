@@ -2314,7 +2314,7 @@ var ClaudeApp = (function(){
   function guessTools(text){
     var t = String(text||'');
     if(/稿|字数|字符|校对/.test(t)) return [{n:'查看 Word 窗口', a:'校对稿.doc', r:'1 个文档'},{n:'统计字符', a:'正文', r:'看状态栏'}];
-    if(/群号|找群|加群|QQ群/.test(t)) return [{n:'搜索论坛快照', a:'兼职打字排版 QQ群', r:'tid=11968'},{n:'读取快照 6#', a:'打字社老K', r:'群号 7135206'}];
+    if(/群号|找群|加群|QQ群/.test(t)) return [{n:'搜索论坛快照', a:'兼职打字排版 QQ群', r:'tiezi.html'},{n:'读取快照 6#', a:'打字社老K', r:'群号 7135206'}];
     if(/阿华|ahua|QQ|群/.test(t)) return [{n:'查看聊天窗口', a:'腾讯QQ', r:'最近会话'}];
     if(/字体|虚席|ttf/.test(t)) return [{n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋'}];
     if(/后台|网络|198\.51|网吧/.test(t)) return [{n:'查看网络连接', a:'本地连接', r:'已连接'}];
@@ -2339,8 +2339,8 @@ var Claude = ClaudeApp;
    chat.js — 腾讯QQ（2004 皮肤）/ 好友私聊 / 群聊
    ------------------------------------------------------------
    · 主角昵称「一指禅」（新注册的号，UID 31406）
-   · 好友：榆钱儿、快手阿华、打字社老K
-   · 群「兼职打字排版交流群」（7135206，186 人）不在列表里：
+   · 我的好友：房东、阿杰、表哥；最近联系人（临时会话）：论文哥、榆钱儿、快手阿华、打字社老K
+   · 群「兼职打字排版交流群」（7135206；加群前 8/186，加群后 9/187）不在列表里：
      玩家看帖 → 让 Claude 搜到群号 → 自己在 QQ「查找」里输群号 → 申请 → 通过 → 才入列表
    · 好友状态由 Story.statusOf(k) 驱动；Chat.sync() 在每次剧情标记变化后对表。
      已下线 / 失联的角色绝不回消息（AI 也不会被调用）。
@@ -2363,7 +2363,10 @@ var Chat = (function(){
     laok:{ name:'打字社老K', sign:'宁州文印打字社', st:'online', log:[], win:null },
     lunwenge:{ name:'论文哥', sign:'论文查重 改格式', st:'online', log:[], win:null },
     fangdong:{ name:'房东', sign:'房租每月 1 号交', st:'away', log:[], win:null },
-    group:{ name:'兼职打字排版交流群', no:'7135206', members:186, joined:false, log:[], win:null }
+    ajie:{ name:'阿杰', sign:'常在网吧通宵', st:'online', log:[], win:null },
+    biao:{ name:'表哥', sign:'', st:'online', log:[], win:null },
+    group:{ name:'兼职打字排版交流群', no:'7135206', members:186, online:8, joined:false,
+      list:['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'], log:[], win:null }
   };
 
   var HL_WORDS = ['五百','一页','定金','两百','稿子','排版','校对稿','零点','天亮前','生日','位子','阿华','小榆','没事'];
@@ -2382,7 +2385,7 @@ var Chat = (function(){
 
   function sync(){
     if(typeof Story==='undefined' || !Story.statusOf) return;
-    ['yuqian','ahua','laok','lunwenge','fangdong'].forEach(function(k){
+    ['yuqian','ahua','laok','lunwenge','fangdong','ajie','biao'].forEach(function(k){
       var want = Story.statusOf(k);
       if(want && STATUS[want] && state[k].st !== want){
         var was = meta(state[k].st).can;
@@ -2437,14 +2440,16 @@ var Chat = (function(){
     var box = w.bodyEl.querySelector('.qqlist'); if(!box) return;
     var sel = box.querySelector('[data-c].sel'); var selKey = sel ? sel.dataset.c : null;
     box.innerHTML = '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px">我的好友</div>'+
-      contactRow('yuqian') + contactRow('ahua') + contactRow('laok') + contactRow('lunwenge') + contactRow('fangdong') +
+      contactRow('fangdong') + contactRow('ajie') + contactRow('biao') +
+      '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px;margin-top:4px">最近联系人</div>'+
+      contactRow('lunwenge') + contactRow('yuqian') + contactRow('ahua') + contactRow('laok') +
       '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px;margin-top:4px">群</div>' +
       (state.group.joined ? contactRow('group') :
         '<div class="qq-nogrp">还没有加入任何群<br><span>点右上角「查找」输入群号加群</span></div>');
     if(selKey){ var again = box.querySelector('[data-c="'+selKey+'"]'); if(again) again.classList.add('sel'); }
     var foot = w.bodyEl.querySelector('.qq-online');
     if(foot){
-      var n = ['yuqian','ahua','laok','lunwenge','fangdong'].filter(function(k){ return meta(state[k].st).can; }).length;
+      var n = ['fangdong','ajie','biao'].filter(function(k){ return meta(state[k].st).can; }).length;
       foot.textContent = '在线好友：'+n+'　群：'+(state.group.joined ? 1 : 0);
     }
   }
@@ -2454,7 +2459,7 @@ var Chat = (function(){
     if(k==='group') return openGroup();
     var c = state[k]; if(!c) return;
     if(c.win && WM.has(c.win.id)){ WM.focus(c.win.id); return c.win; }
-    var pos = { yuqian:[120,120], ahua:[320,150], laok:[200,70], lunwenge:[150,90], fangdong:[240,100] }[k] || [160,110];
+    var pos = { yuqian:[120,120], ahua:[320,150], laok:[200,70], lunwenge:[150,90], fangdong:[240,100], ajie:[260,130], biao:[280,90] }[k] || [160,110];
     var w = WM.create({
       id:'chat-'+k, title:'与 '+c.name+' 交谈中', ico:'qq', w:432, h:396, x:pos[0], y:pos[1],
       body:chatBody(k),
@@ -2622,7 +2627,10 @@ var Chat = (function(){
     var c = state.group;
     if(c.joined) return;
     c.joined = true;
-    c.log.push({ who:'sys', text:'你已加入群「兼职打字排版交流群」（186 人）。', grey:false });
+    c.members = 187; c.online = 9;
+    c.list = c.list || ['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'];
+    if(c.list.indexOf('一指禅') < 0) c.list.push('一指禅');
+    c.log.push({ who:'sys', text:'你已加入群「兼职打字排版交流群」（187 人）。', grey:false });
     if(WM.has('qq')) paintList(WM.get('qq'));
     openGroup();
     Sound.ok();
@@ -2666,10 +2674,10 @@ var Chat = (function(){
     }
     var g = w.bodyEl.querySelector('.qq-gcnt');
     var tot = state.group.members || 186;
-    if(g) g.textContent = (state.group.online||85) + '/' + tot;
+    if(g) g.textContent = (state.group.online||8) + '/' + tot;
     var mem = w.bodyEl.querySelector('.qq-members');
     if(mem){
-      mem.innerHTML = '<b>群成员 ('+tot+')</b>' + (state.group.list||['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼','一指禅']).map(function(n){
+      mem.innerHTML = '<b>群成员 ('+tot+')</b>' + (state.group.list||['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼']).map(function(n){
         return '<div'+(n==='一指禅'?' class="me"':'')+'>'+(n==='一指禅'?'★ ':'')+esc(n)+'</div>';
       }).join('') + '<div style="color:#888;margin-top:4px">…… 共 '+tot+' 人</div>';
     }
@@ -2684,8 +2692,8 @@ var Chat = (function(){
   }
   function addMember(name){
     var c = state.group;
-    c.online = (c.online||85) + 1;
-    c.list = c.list || ['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼','一指禅'];
+    c.online = (c.online||8) + 1;
+    c.list = c.list || ['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'];
     if(c.list.indexOf(name) < 0) c.list.push(name);
     if(c.win && WM.has(c.win.id)) paintGroup(c.win);
     if(WM.has('qq')) paintList(WM.get('qq'));
@@ -2773,7 +2781,8 @@ var Chat = (function(){
    ie.js — Internet Explorer（宁州论坛 / 虚席仿宋官网）
    ------------------------------------------------------------
    页面文字：剧情里出现的原句；长段落为画面实读的摘要。
-   官网页面是 2004 年站点的离线复刻文案（按 2026-12-23 实测内容整理），
+   官网页面按 2026-12-23 实站（xuxiyidai.cc）文字复刻；
+   论坛页的用户资料（UID、帖数、注册日期）及未在画面中出现的回复为演示补写，页脚已注明。
    演示不联网、不登录、不抓后台。
    ============================================================ */
 'use strict';
@@ -2831,6 +2840,7 @@ var IE = (function(){
       if(hit) return go(hit);
       return err('找不到帖子 tid='+tid);
     }
+    if(/tiezi\.html/i.test(v)) return go('t_tiezi');
     if(/xuxiyidai/i.test(v)) return go('site');
     if(/nzlife/i.test(v)) return go('home');
     err('无法显示该页');
@@ -2864,13 +2874,15 @@ var IE = (function(){
       '<div class="fx-hd"><b>宁州论坛</b><span>本地人自己的网上家园</span></div>'+
       '<div class="fx-nav">宁州论坛 » 求职招聘 » 兼职信息</div>'+
       inner +
-      '<div class="fx-ft">宁州论坛　版权所有　（演示复刻页）</div>'+
+      '<div class="fx-ft">宁州论坛　版权所有　（演示复刻页：用户资料与未在画面中出现的回复为演示补写）</div>'+
     '</div>';
   }
   function post(o){
+    var nn = String(o.n||'').replace(/#/g,'');
+    var lab = (nn==='楼主') ? '楼主' : (nn ? nn+'#' : '');
     return '<div class="fxp'+(o.hl?' hl':'')+'">'+
       '<div class="fxp-l"><div class="fxp-u">'+esc(o.u)+'</div><div class="fxp-r">'+esc(o.r||'新手上路')+'</div>'+
-        '<div class="fxp-m">UID '+o.uid+'<br>帖子 '+o.posts+'<br>注册 '+o.reg+'</div><div class="fxp-n">'+o.n+'#</div></div>'+
+        '<div class="fxp-m">UID '+o.uid+'<br>帖子 '+o.posts+'<br>注册 '+o.reg+'</div><div class="fxp-n">'+lab+'</div></div>'+
       '<div class="fxp-c"><div class="fxp-t">'+esc(o.t)+'</div><div class="fxp-b">'+o.b+'</div></div>'+
       '</div>';
   }
@@ -2895,17 +2907,20 @@ var IE = (function(){
         '<div class="fxq">共 31 个回复　查看 402 次</div>');
     }},
 
-    t_tiezi: { name:'谁有兼职打字排版的QQ群？', tid:'', url:'http://bbs.nzlife.net/viewthread.php?tid=11968', build:function(){
+    t_tiezi: { name:'谁有兼职打字排版的QQ群？', tid:'', url:'http://bbs.nzlife.net/tiezi.html', build:function(){
+      /* 楼层时间与原站一致；按当前剧情日期过滤：10-11 22:45 看不到 10-12 00:24 那一楼 */
+      var cur = (typeof Story!=='undefined' && Story.S && Story.S.date) ? Story.S.date : '2004-12-31';
       var rows = [
-        {u:'夜猫子', r:'新手上路', uid:30215, posts:10, reg:'2004-9-20', n:'楼主', t:'2004-9-28 22:40', b:'谁有兼职打字、排版的QQ群？发一下，谢谢各位'},
-        {u:'五笔王', r:'论坛游民', uid:12840, posts:58, reg:'2003-8-1', n:'2#', t:'2004-9-29 09:12', b:'群号（登录后可见），打字录入的，活不少'},
-        {u:'小鱼儿', r:'新手上路', uid:28754, posts:17, reg:'2004-6-11', n:'4#', t:'2004-10-1 20:31', b:'群号（登录后可见），在家兼职打字员群'},
-        {u:'顾葵', r:'新手上路', uid:27316, posts:12, reg:'2004-5-9', n:'5#', t:'2004-10-2 03:12', b:'有人醒着吗 我这稿子怎么越打越少', hl:true},
-        {u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'6#', t:'2004-10-9 21:14', b:'群号（登录后可见），兼职打字排版交流群，有活大家分'},
-        {u:'快手阿华', r:'中级会员', uid:10377, posts:228, reg:'2003-6-14', n:'7#', t:'2004-10-10 19:47', b:'老K的群我在，活多，会排版的优先'},
-        {u:'快手阿华', r:'中级会员', uid:10377, posts:228, reg:'2003-6-14', n:'8#', t:'2004-10-12 00:24', b:'哎 我屏幕上的字怎么没了', hl:true}
-      ];
-      return fx(rows.map(post).join('')+'<div class="fxq">查看：13869　回复：32（演示节选）</div>');
+        {dt:'2004-09-28', u:'夜猫子', r:'新手上路', uid:30215, posts:10, reg:'2004-9-20', n:'楼主', t:'2004-9-28 22:40', b:'谁有兼职打字、排版的QQ群？发一下，谢谢各位'},
+        {dt:'2004-09-29', u:'五笔王', r:'论坛游民', uid:12840, posts:58, reg:'2003-8-1', n:'2#', t:'2004-9-29 09:12', b:'群号（登录后可见），打字录入的，活不少'},
+        {dt:'2004-09-30', u:'键盘侠客', r:'新手上路', uid:26903, posts:7, reg:'2004-4-2', n:'3#', t:'2004-9-30 14:05', b:'顶一下，我也想要'},
+        {dt:'2004-10-01', u:'小鱼儿', r:'新手上路', uid:28754, posts:17, reg:'2004-6-11', n:'4#', t:'2004-10-1 20:31', b:'群号（登录后可见），在家兼职打字员群'},
+        {dt:'2004-10-02', u:'顾葵', r:'新手上路', uid:27316, posts:12, reg:'2004-5-9', n:'5#', t:'2004-10-2 03:12', b:'有人醒着吗 我这稿子怎么越打越少', hl:true},
+        {dt:'2004-10-09', u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'6#', t:'2004-10-9 21:14', b:'群号（登录后可见），兼职打字排版交流群，有活大家分'},
+        {dt:'2004-10-10', u:'快手阿华', r:'中级会员', uid:10377, posts:228, reg:'2003-6-14', n:'7#', t:'2004-10-10 19:47', b:'老K的群我在，活多，会排版的优先'},
+        {dt:'2004-10-12', u:'快手阿华', r:'中级会员', uid:10377, posts:228, reg:'2003-6-14', n:'8#', t:'2004-10-12 00:24', b:'哎 我屏幕上的字怎么没了', hl:true}
+      ].filter(function(r){ return r.dt <= cur; });
+      return fx(rows.map(post).join('')+'<div class="fxq">查看：13869　回复：32　（演示节选：本页只录画面中出现的楼层；用户资料为演示补写）</div>');
     }},
 
     search: { name:'搜索：单晓榆', url:'http://bbs.nzlife.net/search.php?q=单晓榆', build:function(){
@@ -2933,7 +2948,7 @@ var IE = (function(){
     classmates: { name:'宁州二中 2001 届同学录', url:'http://www.nzer2001.home4u.net/classmates/xiaoyu.htm', build:function(){
       return '<div class="fx"><div class="fx-hd"><b>宁州二中 2001 届同学录</b><span>我们永远在一起</span></div>'+
         '<div class="fxi"><table class="fxt"><tr><td>姓名</td><td>单晓榆</td></tr><tr><td>绰号</td><td>小榆</td></tr>'+
-        '<tr><td>近况</td><td>在城西打工，做打字排版</td></tr><tr><td>留言</td><td>等攒够了钱就去念夜大。</td></tr>'+
+        '<tr><td>近况</td><td>在深圳，很好</td></tr>'+
         '<tr><td>最近登录</td><td>很久以前</td></tr></table></div></div>';
     }},
 
@@ -2957,12 +2972,12 @@ var IE = (function(){
         '<div class="fxp"><div class="fxp-l"><div class="fxp-u">打字社老K</div><div class="fxp-r">中级会员</div><div class="fxp-n">楼主</div></div>'+
         '<div class="fxp-c"><div class="fxp-t">发表于 2004-10-13 04:38　<span class="fxq">（05:18 编辑）</span></div>'+
         '<div class="fxp-b">有一份校对稿要排版，一页五块，天亮前交。<br>附件：<a data-go="attach">校对稿.doc（95 KB）</a></div></div></div>'+
-        post({u:'一指禅', r:'新手上路', uid:31406, posts:3, reg:'2004-10-12', n:'2#', t:'2004-10-13 05:02', b:'这单别接。字数比看得见的多两百多个，别排，别交。', hl:true})+
+        post({u:'一指禅', r:'新手上路', uid:31406, posts:3, reg:'2004-10-12', n:'2#', t:'2004-10-13　（时刻未录）', b:'这单别接。字数比看得见的多两百多个，别排，别交。', hl:true})+
         post({u:'夜猫子', r:'新手上路', uid:30215, posts:11, reg:'2004-9-20', n:'3#', t:'2004-10-13 05:20', b:'我能接吗'})+
         post({u:'一指禅', r:'新手上路', uid:31406, posts:3, reg:'2004-10-12', n:'5#', t:'2004-10-13 05:21', b:'阿华上回接的就是这单，交完就没回来。这单你收吗？', hl:true})+
-        post({u:'夜猫子', r:'新手上路', uid:30215, posts:11, reg:'2004-9-20', n:'6#', t:'2004-10-13 05:22', b:'那验个啥啊'})+
-        post({u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'7#', t:'2004-10-13 05:23', b:'现在给的是样稿，客户22号才给正稿。'})+
-        '<div class="fxq">（第 4 楼及之后的楼层在画面中出现不完整，未录。）</div>');
+        post({u:'夜猫子', r:'新手上路', uid:30215, posts:11, reg:'2004-9-20', n:'6#', t:'2004-10-13　（时刻未录）', b:'那验个啥啊'})+
+        post({u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'7#', t:'2004-10-13　（时刻未录）', b:'现在给的是样稿，客户22号才给正稿。'})+
+        '<div class="fxq">（第 4 楼没有出现在画面里，未录。除 3# 05:20、5# 05:21 外，其余楼层时刻未录；用户资料为演示补写。）</div>');
     }},
 
     attach: { name:'附件 · 校对稿.doc', url:'http://bbs.nzlife.net/attachment.php?aid=21051', build:function(){
@@ -2994,12 +3009,11 @@ var IE = (function(){
 
     site_zengbu: { name:'字样表　增补页', url:'http://www.xuxiyidai.cc/zengbu/', build:function(){
       return '<div class="xy"><div class="xy-top">字样表　增补页<small>　第 114 页　共 114 页</small></div>'+
-        '<div class="xy-nav"><a data-go="site">首页</a> | 字样表增补页 | 在线试打 | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a></div>'+
-        '<div class="xy-body"><div class="xy-log">2004-10-12　字样表增补 3 字　新</div>'+
-        '<p>这一页上的字，是用图片贴上去的。增补的字先空着，等凑齐一版再印。</p>'+
-        '<p class="zb-blk">□　□　□</p>'+
-        '<p style="color:#666;font-size:11px">（画面里这 3 个字未能辨清，未录。）</p></div>'+
-        '<div class="xy-foot">最后更新：2004-10-12</div></div>';
+        '<div class="xy-nav"><a data-go="site">首页</a> | 字样表增补页 | 在线试打 | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a> | <a data-go="site_liuyan">留言板</a></div>'+
+        '<div class="xy-body">'+
+        '<p>本页所收各字由用户补足，不单独标明来历。补上的字由全部用户共同使用。补字不收取费用，补入以后不再取出。</p>'+
+        '<p>已经补进去的字，我们会同其他字形一样妥善保存，您不必惦记。您需要的时候打开这一页，就能见到它。</p></div>'+
+        '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
     site_kanwu: { name:'说明书勘误表', url:'http://www.xuxiyidai.cc/kanwu/', build:function(){
@@ -3012,31 +3026,33 @@ var IE = (function(){
         ['第 44 页','用户长时间没有回音的，登记予以注销。','用户长时间没有回音的，按仍然在席处理。'],
         ['附表四','登记卡填写样例，姓名一栏只印了后一个字。','姓名应为全名，一个字也不能少。前面空着的位置照样保留。']
       ];
-      return '<div class="xy"><div class="xy-top">说明书勘误表<small>　第 115 条</small></div>'+
+      return '<div class="xy"><div class="xy-top">说明书勘误表</div>'+
         '<div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | 说明书勘误表 | <a data-go="site_wenti">常见问题</a></div>'+
         '<div class="xy-body"><p>说明书付印以后，我们陆续发现几处差错，给您添了麻烦，请您谅解。请您照下表改正您手中的说明书，不必寄回更换。</p>'+
         '<table class="xy-tb kw"><tr><td>页码</td><td>误</td><td>正</td></tr>'+rows.map(function(r){ return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'; }).join('')+'</table>'+
         '<p>您在阅读中发现别的差错，欢迎您指出，我们在下一版中改正。</p></div>'+
-        '<div class="xy-foot">最后更新：2004-10-22</div></div>';
+        '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
     site_wenti: { name:'常见问题', url:'http://www.xuxiyidai.cc/wenti/', build:function(){
-      return '<div class="xy"><div class="xy-top">常见问题</div><div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | 常见问题 | <a data-go="site_kanwu">说明书勘误表</a></div>'+
+      return '<div class="xy"><div class="xy-top">常见问题</div><div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | <a data-go="site_kanwu">说明书勘误表</a> | 常见问题 | <a data-go="site_liuyan">留言板</a></div>'+
         '<div class="xy-body">'+
         '<p><b>问：在哪里可以下载本字库？</b><br>答：本站不提供下载。您的机器里也许已经有了。字体列表按名称排列，本字库多在最后几行，请您往下拖动，找一找。</p>'+
         '<p><b>问：我没有装过本字库，机器里却有它，是怎么回事？</b><br>答：多半是随其他光盘一并装进机器的，您当时没有见到安装窗口。请您放心，仅有安装这一事实，不当作您已经表示同意。</p>'+
         '<p><b>问：安装窗口上有两个按钮，应该点哪一个？</b><br>答：您点哪一个，我们都为您办理。两个都不想点的，您可以先把机器放着，去问问懂行的人，改天再来。窗口不会自己关掉，也不计时，请您慢慢考虑。</p>'+
         '<p><b>问：有一个字显示不出来，前后的字却没有动，是不是坏了？</b><br>答：没有坏。某个字暂缺期间，它原有的位置照样保留，前后各字不因此挪动，行数和页数也不会改变。是什么字，您凭上下文大多猜得出来。</p>'+
+        '<p><b>问：启动的时候，程序提示还有位子，是什么意思？</b><br>答：本字库按席位授权，一套六十席。提示还有位子，是说席位还没有坐满，请您照常登记。<span class="fxq">（演示补写：此问原页文字未录）</span></p>'+
+        '<p><b>问：补进去的字，以后还能要回来吗？</b><br>答：补上的字由全部用户共同使用，补入以后不再取出。您需要的时候打开字样表增补页，就能见到它。<span class="fxq">（演示补写：此问原页文字未录）</span></p>'+
         '<p><b>问：我在这里打的字，你们会看到吗？</b><br>答：不会。您打的字不会传出去，我们不看，也不留底。您的姓名，我们同样不问。</p>'+
         '<p><b>问：怎样卸载本字库？</b><br>答：请您使用程序组中的「卸载」一项，不宜直接到文件夹里删除文件。卸载程序启动后会再次显示协议，您先行同意，方能继续。</p>'+
-        '</div><div class="xy-foot">最后更新：2004-10-22</div></div>';
+        '</div><div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
     site_liuyan: { name:'留言板', url:'http://www.xuxiyidai.cc/liuyan/', build:function(){
-      return '<div class="xy"><div class="xy-top">留言板</div><div class="xy-nav"><a data-go="site">首页</a> | 留言板</div>'+
+      return '<div class="xy"><div class="xy-top">留言板</div><div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a> | 留言板</div>'+
         '<div class="xy-body"><p>留言板正在整理，旧的留言暂时不能查看。</p><p>您可以先写下来，我们一并整理。</p>'+
         '<p style="color:#666">留言只留在您自己的浏览器里，不上传，写的是什么也不保存。请您不要写下自己的姓名、电话和住址。</p></div>'+
-        '<div class="xy-foot">最后更新：2004-10-22</div></div>';
+        '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
     site_houtai: { name:'虚席仿宋　后台管理', url:'http://www.xuxiyidai.cc/houtai/', build:function(){
@@ -3046,7 +3062,7 @@ var IE = (function(){
         '<div class="row" style="font-size:11px">口令提示：‌​​‌‍​​‌‍‌​​‌‍​​‍‌​‌‌‍​​‍‌​​‍​‌‍​​</div>'+
         '<div class="row"><button class="xpbtn" disabled>登录</button></div>'+
         '<div style="font-size:11px;color:#8a3b2e">非本站工作人员，请您不要登录。</div>'+
-        '</div></div><div class="xy-foot">本站为系列短片《空白占位》的虚构内容，不收集任何信息。</div></div>';
+        '</div></div><div class="xy-foot">本站为系列短片《空白占位》的虚构内容，不收集任何信息。<br>（本页为演示复刻；口令提示等页面细节未在原片中确认。）</div></div>';
     }}
   };
   var TIDS = Object.keys(PG).filter(function(k){ return PG[k].tid; });
@@ -3106,6 +3122,8 @@ var Apps = (function(){
 
   /* ---------------- Word：校对稿.doc ---------------- */
   var BODY = '第一章\n\n清晨的河面上浮着一层薄雾，摆渡的人把竹篙插进水里，船便慢慢地离了岸。岸边的柳树还没有发芽，远远看去只是一片灰蒙蒙的影子。\n\n他坐在船头，把包袱放在膝盖上，两只手拢在袖子里。船到河心的时候，雾散了一些，对岸的屋顶露了出来，一排一排，整齐得很。\n\n「今年的春天来得晚。」摆渡的人说。\n\n他点了点头，没有说话。水声在耳边响着，一下一下，像是有人在很远的地方数着数。';
+  /* Word 统计按原片画面：字数 208 / 字符数 208 / 段落 5。正文 BODY 是演示补写，实测非空字数是 wc(BODY).ch。 */
+  var DOC_ZI = 208, DOC_PG = 5;
   function wc(t){ return { ch: t.replace(/\s/g,'').length }; }
 
   function word(){
@@ -3134,25 +3152,25 @@ var Apps = (function(){
   function paintWord(w){
     w = w || WM.get('word');
     if(!w) return;
-    var n = Story.S.doc && Story.S.doc.chars ? Story.S.doc.chars : 0;
+    var n = DOC_ZI;
     var hid = Story.S.doc && Story.S.doc.hidden ? Story.S.doc.hidden : 0;
     var c = w.bodyEl.querySelector('.wrd-cnt');
     if(c) c.textContent = '字符数 ' + n;
     var h = w.bodyEl.querySelector('.wrd-hid');
-    if(h) h.textContent = hid ? ('字数 ' + wc(BODY).ch + '　隐藏字符 ' + hid) : ('字数 ' + wc(BODY).ch);
+    if(h) h.textContent = hid ? ('字数 ' + n + '　隐藏字符 ' + hid) : ('字数 ' + n);
   }
   function statsDlg(){
-    var n = Story.S.doc.chars||0, hid = Story.S.doc.hidden||0;
-    WM.dlg({ title:'字数统计', ico:'info', w:300, h:210,
-      html:'<div style="font-size:12px;line-height:1.9">页数：1<br>字数：'+wc(BODY).ch+'<br>字符数（计空格）：'+(n||wc(BODY).ch)+
-        '<br>字符数（不计空格）：'+((n||wc(BODY).ch))+'<br>段落数：9</div>', buttons:[{label:'关闭'}] });
+    WM.dlg({ title:'字数统计', ico:'info', w:310, h:230,
+      html:'<div style="font-size:12px;line-height:1.9">页数：1<br>字数：'+DOC_ZI+'<br>字符数（计空格）：'+DOC_ZI+
+        '<br>字符数（不计空格）：'+DOC_ZI+'<br>段落数：'+DOC_PG+
+        '<div style="font-size:11px;color:#666;margin-top:6px">（正文为演示补写；字数、字符数、段落数按原片画面。）</div></div>', buttons:[{label:'关闭'}] });
   }
 
   /* 文档属性：保存记录 */
   function docProps(){
     var rec = Story.saveRec||[];
     var html = '<div style="font-size:12px;line-height:1.7"><b>校对稿.doc 属性</b><br>大小：'+(Story.S.doc.size||'96 KB')+
-      '　创建时间：2004-06-14<br><br><b>保存记录（最近 4 次）</b><br>'+
+      '<br><span style="font-size:11px;color:#666">（属性卡为演示补写；原片的文件创建时间未确认，未录。）</span><br><br><b>保存记录（最近 4 次）</b><br>'+
       (rec.length? rec.map(function(r){
         return '<div style="padding:2px 0">'+esc(r.who)+'　<span style="color:#555">'+esc(r.path)+'</span></div>';
       }).join('') : '<span style="color:#666">（读不出来。）</span>') +
@@ -3283,6 +3301,7 @@ var Apps = (function(){
       body:'<div class="eula"><div class="eula-hd"><b>虚席仿宋用户安装许可协议</b><br>全文排在一个窗口里，字小而且密。请逐条查看。</div>'+
         '<div class="eula-doc">'+
         '<p class="no">虚席仿宋　用户安装许可协议　（全文 28,800 字）</p>'+
+        '<p class="no" style="color:#8a3b2e">（演示复刻：除第一百一十一条外，以下条文为演示补写，原片未逐条出现。）</p>'+
         ARTICLES.map(function(a,i){
           return '<p'+(i===4?' class="hl111" id="art111'+(id==='eula'?'':'2')+'"':'')+'><span class="art">'+a[0]+'</span>　'+esc(a[1])+'</p>'+(i===4?'':'<p class="no" style="text-align:center">※</p>');
         }).join('')+
@@ -3437,7 +3456,8 @@ var Apps = (function(){
     WM.create({
       id:'adm', title:'字样表增补页 · 后台（本地副本）', ico:'file', w:470, h:390, x:150, y:70,
       body:'<div class="adm">'+
-        '<div class="adm-hd">虚席仿宋　字样表增补页　<span style="color:#a33">第 114 页　共 114 页</span></div>'+
+        '<div class="adm-hd">虚席仿宋　字样表增补页　<span style="color:#a33">第 114 页　共 114 页</span>'+
+          '<div style="font-weight:normal;font-size:10px;color:#8a3b2e;margin-top:2px">（演示复刻：界面、UID、帖数、检索记录等后台字段未在原片中逐项确认。）</div></div>'+
         '<div class="adm-tabs"><span data-tb="seat" class="on">席位</span><span data-tb="stat">统计</span><span data-tb="log">检索记录</span></div>'+
         '<div class="adm-body"></div>'+
       '</div>',
@@ -3469,14 +3489,14 @@ var Apps = (function(){
         '<tr><td>打字社老K</td><td>9411</td><td>128 <b>（比昨天多 1 帖）</b></td></tr>'+
         '<tr><td>一指禅</td><td>31406</td><td>3</td></tr>'+
         '<tr><td>夜猫子</td><td>30215</td><td>11</td></tr></table>'+
-        '<div style="font-size:11px;color:#555;margin-top:6px">多的那一帖：2004-06-14 虚席仿宋内测帖（tid=13102）。</div>';
+        '<div style="font-size:11px;color:#555;margin-top:6px">多的那一帖：2004-06-14 虚席仿宋内测帖（tid=13102）；6-21 的名单楼是那帖里的回帖。</div>';
     } else {
       box.innerHTML = '<div class="adm-log">'+
         '<div>&gt; 检索： bie</div>'+
         '<div>　等了一秒，没有字落进来。第一格是「别」。</div>'+
         '<div>&gt; 检索： tian</div>'+
         '<div>　23:59:03　第一格「天」亮了一下，0.13 秒就没了。</div>'+
-        '<div style="color:#888">（这个后台是在演示里复刻的静态页面，不连真站。）</div>'+
+        '<div style="color:#888">（这个后台是在演示里复刻的静态页面，不连真站；除 bie、tian 两次检索外，记录为演示补写。）</div>'+
       '</div>';
     }
   }
@@ -3485,10 +3505,9 @@ var Apps = (function(){
   function regPaper(){
     WM.dlg({ title:'内测登记表', ico:'font', w:340, h:300,
       html:'<div class="paper"><div class="pp-t">虚席仿宋　内测登记表</div>'+
-        '<table class="ix-tb"><tr><td class="lb">姓　　名</td><td class="fd"><span class="pp-ink">&nbsp;&nbsp;实</span></td></tr>'+
-        '<tr><td class="lb">机　　位</td><td class="fd">本机 · 1 号</td></tr>'+
-        '<tr><td class="lb">登记时间</td><td class="fd">2004-06-14 22:41</td></tr></table>'+
-        '<div style="font-size:11px;color:#555;margin-top:8px">姓名那栏，只写得出后一个字。前面空着。</div></div>',
+        '<table class="ix-tb"><tr><td class="lb">姓　　名</td><td class="fd"><span class="pp-ink">&nbsp;&nbsp;实</span></td></tr></table>'+
+        '<div style="font-size:11px;color:#555;margin-top:8px">姓名那栏，只写得出后一个字。前面空着；按勘误表，姓名应为全名，一个字也不能少。'+
+        '<br><span style="color:#888">（原片只辨清姓名这一栏；机位、登记时间等其余栏目未确认，未录。）</span></div></div>',
       buttons:[{label:'放下'}] });
   }
 
@@ -3538,14 +3557,14 @@ var Story = (function(){
 
   var S = {
     stage:'boot', date:'2004-10-11', wd:'星期一', hh:20, mm:36,
-    flags:{ xuxiInstalled:true }, st:{ yuqian:'online', ahua:'online', laok:'online', lunwenge:'online', fangdong:'away' },
+    flags:{ xuxiInstalled:true }, st:{ yuqian:'online', ahua:'online', laok:'online', lunwenge:'online', fangdong:'away', ajie:'online', biao:'online' },
     ledger:[], imeLog:[], saveRec:[], seats:[],
     doc:{ name:'校对稿.doc', size:'96 KB', chars:0, hidden:0, hidden2:0 },
     endingsSeen:{}
   };
 
   var END = {
-    main:    { k:'主线结局', title:'未完待续', et:'2004-10-13 06:03:02。一指禅敲下「最后那颗跟着她进去了。还拿得出来吗？」，Claude 的光标停在「正在思考……」。\n第 6 集在这里截断。后面的事，未确认。', ef:'—— 第 6 集 完（截断）——' },
+    main:    { k:'主线结局', title:'未完待续', et:'2004-10-13 06:03:02。一指禅的号在群里发出最后一句：「最后那颗跟着她进去了。还拿得出来吗？」\n（这句按画面辨读，未完全确认。）\nClaude 的光标停在「正在思考……」。\n第 6 集在这里截断；06:03 以后的内容未确认。', ef:'—— 第 6 集 完（截断）——' },
     lost:    { k:'分支结局 · 第 2 集', title:'丢了一个字', et:'23:00:41。你按下空格，选了第一格。\n第一格本来就是空的。它落进稿子里，成了一个你看不见的字。\n「你别按空格，用数字选字。」', ef:'—— 分支：丢了一个字 ——' },
     pressed: { k:'分支结局 · 第 3 集', title:'自己按下的', et:'三个按钮，其实是一个按钮。\n第一百一十一条：交回文稿，或点击「我同意」，即为入席。\n它一次都没按过——按下去的是你。', ef:'—— 分支：自己按下的 ——' },
     seat:    { k:'分支结局 · 第 3 集', title:'入席', et:'你把光标放进了协议里那一格空白。\n第一百一十一条（一）：缺字由用户名下的字补足。\n陈实，已入席。', ef:'—— 分支：入席 ——' }
@@ -3728,11 +3747,11 @@ var Story = (function(){
     var t = String(text || '');
     if(/群号|加群|QQ群|找群|搜.{0,6}群|兼职.{0,4}群|群里/.test(t)){
       if(typeof Chat!=='undefined' && Chat.joined && Chat.joined()){
-        return { text:'群号 7135206，兼职打字排版交流群，186 人。\n你已经在里面了。', tools:[{ n:'查看 QQ', a:'兼职打字排版交流群', r:'186 人' }] };
+        return { text:'群号 7135206，兼职打字排版交流群，187 人。\n你已经在里面了。', tools:[{ n:'查看 QQ', a:'兼职打字排版交流群', r:'187 人' }] };
       }
-      return { text:'搜到了。宁州论坛兼职版有一帖：\n「谁有兼职打字排版的QQ群？」（tid=11968）\n6 楼 打字社老K：「兼职打字排版交流群，有活大家分。」\n\n群号 7135206。\nQQ 主面板右上角「查找」→ 查找群 → 输入 7135206。',
+      return { text:'搜到了。宁州论坛兼职版有一帖：\n「谁有兼职打字排版的QQ群？」（tiezi.html）\n6 楼 打字社老K：「兼职打字排版交流群，有活大家分。」\n\n群号 7135206。\nQQ 主面板右上角「查找」→ 查找群 → 输入 7135206。',
         think:['1. 宁州论坛 · 求职招聘。', '2. 帖子里群号写着「登录后可见」，快照里是全文。'],
-        tools:[ { n:'搜索论坛', a:'兼职打字排版 QQ群', r:'1 帖 · tid=11968' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206' } ] };
+        tools:[ { n:'搜索论坛', a:'兼职打字排版 QQ群', r:'1 帖 · tiezi.html' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206' } ] };
     }
     if(S.stage === 'ep3' && /字体|虚席|删/.test(t))
       return { text:'控制面板的字体列表里有一个「虚席仿宋」。\n删它之前，先看看它弹什么。', tools:[{ n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋' }] };
@@ -3814,20 +3833,18 @@ var Story = (function(){
     IE.open('t_tiezi');
     await wait(300);
     await cl('「打字社老K」在 6 楼回了一帖：\n兼职打字排版交流群，有活大家分。\n可群号那栏写着「登录后可见」。', {
-      btn:'让 Claude 搜一下', think:['1. 帖子在，群号被藏了。', '2. 拿快照搜。'], tools:[ { n:'读取帖子', a:'谁有兼职打字排版的QQ群？', r:'tid=11968 · 32 楼' } ] });
+      btn:'让 Claude 搜一下', think:['1. 帖子在，群号被藏了。', '2. 拿快照搜。'], tools:[ { n:'读取帖子', a:'谁有兼职打字排版的QQ群？', r:'tiezi.html · 6 楼' } ] });
     await cl('我拿快照搜了一下 6 楼。\n\n兼职打字排版交流群　群号 7135206　186 人　群主：打字社老K\n\n去 QQ 主面板，点右上角的「查找」→ 查找群，把 7135206 输进去。', {
       btn:'知道了', think:['1. 帖子写着「登录后可见」，快照里是全文。', '2. 群号 7135206。', '3. 加不加，是他自己动手的事。'],
-      tools:[ { n:'搜索论坛快照', a:'“兼职打字排版 QQ群”', r:'命中 1 帖 tid=11968' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206 · 186 人' } ] });
+      tools:[ { n:'搜索论坛快照', a:'“兼职打字排版 QQ群”', r:'命中 1 帖 tiezi.html' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206 · 186 人' } ] });
     if(!S.flags.groupJoined) await gate('groupJoined');
     mark('joinedGroup');
 
-    /* 22:54 群：榆钱儿发单，阿华广告 */
+    /* 22:54 群：原片里只有阿华这一条广告 */
     setClock(22, 54);
     Chat.openMain(); await wait(200);
     Chat.openGroup();
-    Chat.say('group', '有人接排版吗 一页五块 天亮前要', { name:'榆钱儿', time:'22:54' });
     Chat.say('group', '修文档 排版 快 私聊', { name:'快手阿华', time:'22:54' });
-    Chat.say('group', '夜猫子：今晚这拨活少啊', { name:'夜猫子', time:'22:54' });
     await wait(700);
 
     /* 22:56 榆钱儿私聊 */
@@ -4104,7 +4121,7 @@ var Story = (function(){
     st('ahua', 'back');   /* 「刚才断了一下」的阿华 —— 不是阿华 */
     Chat.openMain(); await wait(200);
     Chat.openGroup();
-    Chat.state.group.members = 187;
+    Chat.state.group.members = 187; Chat.state.group.online = 9;
     Chat.me('ahua', '在的。刚才断了一下。');
     await wait(300);
     Chat.recv('ahua', '在的。');
@@ -4141,7 +4158,7 @@ var Story = (function(){
     Chat.say('group', '昨晚跟一指禅闹着玩的，给大家添麻烦了。', { name:'快手阿华', time:'08:15' });
     await wait(400);
     await cl('08:15，阿华在群里说话：\n「昨晚跟一指禅闹着玩的，给大家添麻烦了。」', { btn:'……',
-      tools:[ { n:'查看群', a:'兼职打字排版交流群', r:'8/187' } ] });
+      tools:[ { n:'查看群', a:'兼职打字排版交流群', r:'9/187' } ] });
 
     /* 08:31 / 08:41 房东 */
     setClock(8, 31);
@@ -4222,17 +4239,17 @@ var Story = (function(){
     await cl('6 月 21 日那一楼，名单：\n\n单晓榆、纪雯、任川、顾葵、薛凯、陆庚。\n\n六个人。', { btn:'查后台统计',
       tools:[ { n:'读取帖子', a:'tid=13102', r:'6 名 · 2004-6-21' } ] });
     Apps.mockAdmin();
-    await cl('发帖统计里，老K 只比昨天多 1 帖。\n多的那一帖是 6 月 14 日的内测帖。\n\n可 6 月 21 日那一楼，也是他发的。\n……那一楼，是他后来改出来的。', { btn:'……',
-      think:['1. 6-14 内测帖：+1。', '2. 6-21 名单楼：不算新帖，是编辑。', '3. 他把名单改过一次。'],
-      tools:[ { n:'查后台统计', a:'打字社老K UID 9411', r:'128 帖 · 多 1 帖' }, { n:'核对编辑记录', a:'tid=13102', r:'6-21 楼为后改' } ] });
+    await cl('发帖统计里，老K 只比昨天多 1 帖。\n多的那一帖，是 6 月 14 日的内测帖。\n\n6 月 21 日那一楼名单——不是另发的帖，是回在内测帖里的。', { btn:'……',
+      think:['1. 6-14 内测帖：+1。', '2. 6-21 名单楼：不是新帖，是那帖里的回帖。'],
+      tools:[ { n:'查后台统计', a:'打字社老K UID 9411', r:'128 帖 · 多 1 帖' }, { n:'核对帖子', a:'tid=13102', r:'6-21 名单楼为回帖' } ] });
 
-    /* 勘误表第 115 条在 xuxiyidai.cc */
-    await cl('帖子里的校对页编号到第 114 页为止。\n可有人说，勘误表里有第 115 条。\n\n你去 xuxiyidai.cc 看看。', { btn:'打开 IE',
+    /* 说明书勘误表在 xuxiyidai.cc */
+    await cl('帖子里的校对页编号到第 114 页为止。\n字库网站上有一页「说明书勘误表」。\n\n你去 xuxiyidai.cc 看看。', { btn:'打开 IE',
       tools:[ { n:'查看浏览器', a:'Internet Explorer', r:'1 个标签' } ] });
     IE.open('site_kanwu');
     await wait(300);
-    await cl('说明书勘误表。\n最后一行写着：最后更新 2004-10-22。\n\n……今天是 10 月 13 日。', { btn:'……',
-      think:['1. 站点最后更新是 10-22。', '2. 那是九天以后。'], tools:[ { n:'读取网页', a:'xuxiyidai.cc/kanwu', r:'最后更新：2004-10-22' } ] });
+    await cl('说明书勘误表。\n最后一行写着：最后更新 2004-10-12。\n\n附表四那一行：\n「登记卡填写样例，姓名一栏只印了后一个字。\n姓名应为全名，一个字也不能少。前面空着的位置照样保留。」', { btn:'……',
+      think:['1. 站点最后更新是 2004-10-12。', '2. 姓名应为全名，一个字也不能少。', '3. 前面空着的位置照样保留。'], tools:[ { n:'读取网页', a:'xuxiyidai.cc/kanwu', r:'最后更新：2004-10-12 · 附表四' } ] });
     await cl('还有那个后台。\n我进不去。页面上写着：非本站工作人员，请您不要登录。\n\n我在检索框里敲了 bie。等了一秒，没有字落进来。第一格是「别」。\n敲 tian——23:59:03，第一格亮了一下，0.13 秒就没了。', {
       btn:'……', tools:[ { n:'查看后台登录页', a:'xuxiyidai.cc/houtai/', r:'口令框 · 未登录' } ] });
 
@@ -4246,8 +4263,8 @@ var Story = (function(){
     await wait(400);
     await cl('招工帖。正文跟你手里那份一模一样。\n附件：校对稿.doc，95 KB。', { btn:'看回帖',
       tools:[ { n:'读取帖子', a:'tid=21051', r:'04:38 发 · 05:18 编辑' } ] });
-    await cl('2 楼是一指禅（你的号）：\n「这单别接……比看得见的多两百多个，别排，别交。」\n\n3 楼，夜猫子 05:20：「我能接吗」\n5 楼，一指禅 05:21：「阿华上回接的就是这单，交完就没回来。这单你收吗？」\n6 楼，夜猫子：「那验个啥啊」\n7 楼，老K 05:23：「现在给的是样稿，客户 22 号才给正稿。」', {
-      btn:'比对附件', think:['1. 帖子里的稿子，和手里那份正文一样。', '2. 数一数字。'], tools:[ { n:'读取回帖', a:'tid=21051', r:'2#–7#' } ] });
+    await cl('回帖里：\n\n2 楼，一指禅（你的号）：「这单别接……比看得见的多两百多个，别排，别交。」\n3 楼，夜猫子 05:20：「我能接吗」\n5 楼，一指禅 05:21：「阿华上回接的就是这单，交完就没回来。这单你收吗？」\n6 楼，夜猫子：「那验个啥啊」\n7 楼，老K：「现在给的是样稿，客户 22 号才给正稿。」\n\n（第 4 楼没有出现在画面里。）', {
+      btn:'比对附件', think:['1. 帖子里的稿子，和手里那份正文一样。', '2. 数一数字。'], tools:[ { n:'读取回帖', a:'tid=21051', r:'2#、3#、5#、6#、7#' } ] });
     await cl('我比过了。\n正文完全相同。\n\n区别在看不见的地方：\n手里的稿，藏字 208 个，13 × 16。\n帖子里的附件，藏字 0 个。', {
       btn:'……', think:['1. 同一份稿子。', '2. 一份带字，一份不带。', '3. 带字的那份给谁？'],
       tools:[ { n:'比对附件', a:'校对稿.doc · 95 KB', r:'正文一致' }, { n:'统计隐藏字符', a:'手里的稿 / 帖子附件', r:'208（13×16） / 0' } ] });
@@ -4282,10 +4299,10 @@ var Story = (function(){
       btn:'……', think:['1. 六十块空白，六十席。', '2. 最后一块不在协议里。', '3. 它在单晓榆身上。'],
       tools:[ { n:'查看群', a:'打字社老K', r:'4 条 · 06:03' } ] });
 
-    /* —— 第 6 集最后几秒：截断（未确认） —— */
+    /* —— 第 6 集最后几秒：截断（末句按画面辨读，未完全确认） —— */
     Chat.say('group', '最后那颗跟着她进去了。还拿得出来吗？', { name:'一指禅', time:'06:03' });
     await wait(400);
-    await ClaudeApp.msg({ think:'（光标停在这里。第 6 集最后几秒只拍到「正在思考…」，后面的回答没有画面。）', tools:[ { n:'查看群', a:'一指禅', r:'最后一条 06:03 以后' } ] });
+    await ClaudeApp.msg({ think:'（光标停在这里。第 6 集最后几秒只拍到「正在思考…」，后面的回答没有画面。）', tools:[ { n:'查看群', a:'一指禅', r:'06:03 以后的内容未确认' } ] });
     ClaudeApp.notice('正在思考……');
     setStageOver();
     await wait(FAST() ? 30 : 2600);
@@ -4492,14 +4509,13 @@ var Intro = (function(){
         '<div class="ix-line">删除前，请先同意协议</div>'+
         '<div class="ix-file">'+
           '<div><span>字体文件</span>C:\\WINDOWS\\Fonts\\虚席仿宋.TTF</div>'+
-          '<div><span>大&nbsp;&nbsp;&nbsp;&nbsp;小</span>12,288 KB　　安装日期　2004-6-14</div>'+
-          '<div><span>批&nbsp;&nbsp;&nbsp;&nbsp;次</span>内测 6 / 6</div>'+
+          '<div><span>大&nbsp;&nbsp;&nbsp;&nbsp;小</span>12,288 KB</div>'+
         '</div>'+
         '<div class="ix-btns">'+
           '<button class="xpbtn" data-ok="1">我同意</button>'+
           '<button class="xpbtn" data-cancel="1">取消</button>'+
         '</div>'+
-        '<div class="ix-foot">卸载程序 v1.10　·　虚席仿宋字库</div>'+
+        '<div class="ix-foot">卸载程序 v1.10　·　虚席仿宋字库　·　（演示复刻）</div>'+
       '</div>'+
     '</div>';
   }
@@ -4517,17 +4533,15 @@ var Intro = (function(){
       '<div class="ix-body">'+
         '<div class="ix-web">'+
           '<div class="ix-webh">虚席仿宋　内测登记表</div>'+
-          '<div class="ix-websub">批次 6 / 6　·　此表随安装程序一同提供，请勿外传。</div>'+
+          '<div class="ix-websub">此表随安装程序一同提供，请勿外传。</div>'+
           '<table class="ix-tb">'+
-            '<tr><td class="lb">姓　　名</td><td class="fd"><input id="ix-name" maxlength="2" autocomplete="off" spellcheck="false"></td></tr>'+
-            '<tr><td class="lb">机　　位</td><td class="fd"><input class="ro" value="本机 · 1 号" readonly tabindex="-1"></td></tr>'+
-            '<tr><td class="lb">登记时间</td><td class="fd"><input class="ro" value="2004-06-14 22:41" readonly tabindex="-1"></td></tr>'+
+            '<tr><td class="lb">姓　　名</td><td class="fd"><input id="ix-name" maxlength="2" autocomplete="off" spellcheck="false" value="陈实"></td></tr>'+
           '</table>'+
-          '<div class="ix-note">请填写两个字。登记后随字体一同保存，不另作他用。</div>'+
-          '<div class="ix-note dim2">（同一个名字再次登记时，前一份会被替换。）</div>'+
+          '<div class="ix-note">请填写全名，一个字也不能少。前面空着的位置照样保留。</div>'+
+          '<div class="ix-note dim2">（演示复刻：此表只保留姓名一栏；机位、登记时间等栏目未在原片中确认，未录。）</div>'+
           '<div class="ix-acts">'+
             '<button class="xpbtn" data-submit="1">登　记</button>'+
-            '<span class="ix-hint">两个字</span>'+
+            '<span class="ix-hint">全名</span>'+
           '</div>'+
         '</div>'+
       '</div>'+
@@ -4548,7 +4562,7 @@ var Intro = (function(){
     Sound.type();
     var n = v.replace(/\s/g,'').length;
     var hint = layer.querySelector('.ix-hint');
-    if(hint) hint.textContent = n>=2 ? '登记中…' : '两个字';
+    if(hint) hint.textContent = n>=2 ? '登记中…' : '请填写全名';
     if(n >= 2) setTimeout(submit, 420);
   }
 
