@@ -1332,7 +1332,7 @@
                       "surface": "card",
                       "pad": "14px 15px",
                       "padMd": "16px 17px",
-                      "href": "./项目网站/blankdemo.html",
+                      "href": "./blankdemo.html",
                       "children": [
                         {
                           "type": "group",
