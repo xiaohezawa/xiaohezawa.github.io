@@ -739,10 +739,10 @@ html.touch .wbtn{min-width:20px;min-height:18px}
   min-width:14px;height:14px;line-height:13px;text-align:center;
   border:1px solid #e8dbcd;border-radius:7px;background:#fff;font-size:9.5px;color:#9a8a7c;
 }
-.tc-row{display:flex;align-items:center;gap:6px;padding:2px 0;min-height:18px}
-.tc-row b{font-weight:normal;color:#4a3f36}
-.tc-row .tc-arg{color:#a3948a;font-size:10.5px}
-.tc-row .tc-rs{margin-left:auto;color:#9a8a7c;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.tc-row{display:flex;align-items:center;gap:6px;padding:2px 0;min-height:18px;flex-wrap:nowrap}
+.tc-row b{font-weight:normal;color:#4a3f36;white-space:nowrap;flex:0 0 auto}
+.tc-row .tc-arg{color:#a3948a;font-size:10.5px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-row .tc-rs{margin-left:auto;color:#9a8a7c;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%;flex:0 1 auto;min-width:0}
 .tc-row .tc-st{width:10px;height:10px;flex:0 0 10px;border-radius:50%;display:inline-block}
 .tc-row[data-s="wait"] .tc-st{background:#efe6dd}
 .tc-row[data-s="run"] .tc-st{border:2px solid #f0e2d4;border-top-color:#c08a52;animation:spin .9s linear infinite}
@@ -917,6 +917,7 @@ html.touch #imebar .osk-t:active{background:#d9e4f7}
 .fxp-n{margin-top:5px;color:#a33}
 .fxp-c{flex:1;min-width:0}
 .fxp-t{font-weight:bold;color:#15365f;margin-bottom:4px}
+.fxp-tt{font-size:12px;font-weight:bold;color:#2b4a70;margin:0 0 5px}
 .fxp-t2{margin:0 0 6px;color:#333}
 .fxp-b{line-height:1.9}
 .fxp-b a{color:#1b4b8f}
@@ -1392,7 +1393,9 @@ function ico(name, size){
    ------------------------------------------------------------
    · 设置里填 base URL / API key / 模型名，存 localStorage
    · 留空或请求失败 → 调用方回退到本地脚本化回复，游戏不受影响
-   · POST {base}/chat/completions；chatStream 走 SSE 逐字给，失败由调用方回退
+   · POST {base}/chat/completions；chatStream 走 SSE 逐字给
+   · parseToolText：把漏在正文里的工具调用标记（DSML / XML / JSON 围栏）
+     解析回 {text, calls}，干干净净把标记从正文里剥掉
    ============================================================ */
 'use strict';
 
@@ -1406,9 +1409,16 @@ var AI = (function(){
   }
   function enabled(){ return !!endpoint() && !!Settings.get('apiKey') && !!Settings.get('apiModel'); }
 
+  function normContent(c){
+    if(typeof c === 'string') return c;
+    if(Array.isArray(c)) return c.map(function(x){ return (typeof x === 'string') ? x : ((x && (x.text || x.content)) || ''); }).join('');
+    return c == null ? '' : String(c);
+  }
+
   function chat(opts){
     opts = opts||{};
     if(!enabled()) return Promise.reject(new Error('no-config'));
+    if(typeof fetch !== 'function') return Promise.reject(new Error('no-fetch'));
     var ctrl = new AbortController();
     var timer = setTimeout(function(){ ctrl.abort(); }, opts.timeout||26000);
     var body = {
@@ -1435,24 +1445,169 @@ var AI = (function(){
       return r.json();
     }).then(function(j){
       clearTimeout(timer);
+      if(j && j.error) throw new Error('API ' + String((j.error && j.error.message) || JSON.stringify(j.error)).slice(0,180));
       var text = '', tcalls = [], reasoning = '';
       if(j && j.choices && j.choices[0]){
         var c = j.choices[0];
-        text = (c.message && c.message.content) || c.text || '';
-        reasoning = (c.message && (c.message.reasoning_content || c.message.reasoning)) || '';
-        tcalls = (c.message && Array.isArray(c.message.tool_calls)) ? c.message.tool_calls : [];
+        var m = c.message || {};
+        text = normContent(m.content != null ? m.content : c.text);
+        reasoning = m.reasoning_content || m.reasoning || '';
+        tcalls = Array.isArray(m.tool_calls) ? m.tool_calls : [];
+        if(!tcalls.length && m.function_call) tcalls = [{ id:'call_0', type:'function', function:m.function_call }];
       }
-      if(typeof text !== 'string') text = String(text||'');
-      text = text.trim();
+      text = String(text||'').trim();
       if(!text && !tcalls.length) throw new Error('empty');
-      return { text:text, toolCalls:tcalls, reasoning:reasoning, message:(j&&j.choices&&j.choices[0]&&j.choices[0].message)||null, raw:j };
+      return { text:text, toolCalls:tcalls, reasoning:String(reasoning||''), message:(j&&j.choices&&j.choices[0]&&j.choices[0].message)||null, raw:j };
     }).catch(function(e){
       clearTimeout(timer);
       throw e;
     });
   }
 
-  /* 流式（SSE）：每来一段就回调 onDelta(text)，返回 Promise<{text}> */
+  /* ============================================================
+     解析正文里漏出来的工具调用
+     · DeepSeek DSML：<｜DSML｜ invoke name="open_web">…<｜DSML｜ parameter …>
+       （全角｜、半角|、重复竖线、空格都容错）
+     · 通用 XML：<invoke name="..."><parameter ...>
+     · <tool_call>{...}</tool_call>、<｜tool▁calls▁begin｜>…<｜tool▁calls▁end｜>
+     · ```json { "name": "...", "arguments": {...} } ```
+     ============================================================ */
+  var BAR = '[\\uFF5C|\\u2502]+';
+  function unesc(s){
+    return String(s||'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+  }
+  function normVal(v, isStr){
+    var raw = unesc(v == null ? '' : v).trim();
+    if(isStr) return raw;
+    if(/^[\{\[]/.test(raw) || /^-?\d+(\.\d+)?$/.test(raw) || raw === 'true' || raw === 'false' || raw === 'null'){
+      try{ return JSON.parse(raw); }catch(e){}
+    }
+    return raw;
+  }
+  function parseArgsObj(s){
+    if(s == null) return {};
+    if(typeof s === 'object') return s;
+    var raw = String(s).trim();
+    if(!raw) return {};
+    try{
+      var o = JSON.parse(raw);
+      if(o && typeof o === 'object' && !Array.isArray(o)) return o;
+      return { value:o };
+    }catch(e){ return { raw:raw }; }
+  }
+  function parseToolText(raw){
+    var text = String(raw == null ? '' : raw);
+    var calls = [];
+    function pushCall(name, args){
+      name = String(name||'').trim().replace(/^functions[\.\/]/,'');
+      if(!name) return;
+      var obj = (args && typeof args === 'object' && !Array.isArray(args)) ? args : {};
+      calls.push({
+        id:'inline_' + calls.length,
+        type:'function',
+        function:{ name:name, arguments: JSON.stringify(obj) },
+        inline:true
+      });
+    }
+    function extractJsonCall(s){
+      s = String(s||'').trim();
+      s = s.replace(/^```(?:json)?/i, '').replace(/```$/, '');
+      s = s.replace(/<[｜|│][^>]*>/g, '').replace(/[｜|│]+\s*(?:calls?|invoke|parameter)\b[^>\n]*>/gi, '').trim();
+      var objs = [];
+      try{ objs.push(JSON.parse(s)); }catch(e){
+        var i = s.indexOf('{'), j = s.lastIndexOf('}');
+        if(i >= 0 && j > i){ try{ objs.push(JSON.parse(s.slice(i, j + 1))); }catch(e2){} }
+      }
+      var before = calls.length;
+      function take(o){
+        if(!o || typeof o !== 'object') return;
+        if(Array.isArray(o)){ o.forEach(take); return; }
+        if(o.function && o.function.name){
+          pushCall(o.function.name, parseArgsObj(o.function.arguments != null ? o.function.arguments : o.function.parameters));
+          return;
+        }
+        if(typeof o.name === 'string' && (o.arguments != null || o.parameters != null || o.args != null || o.input != null)){
+          pushCall(o.name, parseArgsObj(o.arguments != null ? o.arguments : (o.parameters != null ? o.parameters : (o.args != null ? o.args : o.input))));
+        }
+      }
+      objs.forEach(take);
+      return calls.length > before;
+    }
+    function collectParams(name, inner){
+      var args = {}, found = false;
+      var pRe = new RegExp('<\\s*(?:' + BAR + '\\s*DSML\\s*' + BAR + '\\s*)?parameter\\s+[^>]*name\\s*=\\s*["\']([^"\']+)["\']([^>]*)>([\\s\\S]*?)<\\s*\\/\\s*(?:' + BAR + '\\s*DSML\\s*' + BAR + '\\s*)?parameter\\s*>', 'gi');
+      inner.replace(pRe, function(mm, pn, attrs, val){
+        found = true;
+        var isStr = /string\s*=\s*["']true["']/i.test(attrs || '');
+        args[pn] = normVal(val, isStr);
+        return '';
+      });
+      if(!found){
+        var j = parseArgsObj(inner);
+        if(j && Object.keys(j).length && !(Object.keys(j).length === 1 && j.raw != null)) args = j;
+      }
+      pushCall(name, args);
+    }
+    /* 1) DSML invoke 块 */
+    var invRe = new RegExp('<\\s*' + BAR + '\\s*DSML\\s*' + BAR + '\\s*invoke\\s+[^>]*name\\s*=\\s*["\']([^"\']+)["\'][^>]*>([\\s\\S]*?)<\\s*\\/\\s*' + BAR + '\\s*DSML\\s*' + BAR + '\\s*invoke\\s*>', 'gi');
+    text = text.replace(invRe, function(m, name, inner){ collectParams(name, inner); return ''; });
+    /* 2) 没有竖线的 <invoke name="..."> 块（有些网关会把竖线吃掉） */
+    text = text.replace(/<\s*invoke\s+[^>]*name\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\s*\/\s*invoke\s*>/gi, function(m, name, inner){ collectParams(name, inner); return ''; });
+    /* 3) <tool_call>...</tool_call> */
+    text = text.replace(/<\s*tool_call\s*>([\s\S]*?)<\s*\/\s*tool_call\s*>/gi, function(m, inner){
+      return extractJsonCall(inner) ? '' : m;
+    });
+    /* 4) DeepSeek 特殊标记块：function<｜tool▁sep｜>名字 + ```json 参数``` */
+    function extractDeepSeekBlock(inner){
+      var cleaned = String(inner)
+        .replace(/<[｜|│][^>]*>/g, ' ')
+        .replace(/[｜|│]+/g, ' ')
+        .replace(/```(?:json)?[\s\S]*?```/gi, ' ')
+        .trim();
+      var m = /\bfunction\s+([A-Za-z_][\w.\-]*)/.exec(cleaned);
+      if(!m) m = /(?:^|\s)([A-Za-z_][\w.\-]*)\s*$/.exec(cleaned);
+      var name = m ? m[1] : '';
+      if(!name || name === 'function') return extractJsonCall(inner);
+      var fences = String(inner).match(/```(?:json)?[\s\S]*?```/gi) || [];
+      var args = {};
+      if(fences.length){
+        var body = fences[0].replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+        try{
+          var jo = JSON.parse(body);
+          if(jo && typeof jo === 'object' && !Array.isArray(jo)){
+            args = (jo.arguments && typeof jo.arguments === 'object') ? jo.arguments : jo;
+          }
+        }catch(e){}
+      } else {
+        var rest = String(inner).replace(/<[｜|│][^>]*>/g, ' ').replace(/[｜|│]+/g, ' ');
+        try{ var ro = JSON.parse(rest.slice(rest.indexOf('{'))); if(ro && typeof ro === 'object') args = ro; }catch(e){}
+      }
+      pushCall(name, args);
+      return true;
+    }
+    text = text.replace(/<[｜|│]\s*tool▁calls▁begin\s*[｜|│]>([\s\S]*?)<[｜|│]\s*tool▁calls▁end\s*[｜|│]>/gi, function(m, inner){
+      return extractDeepSeekBlock(inner) ? '' : m;
+    });
+    /* 5) ```json 围栏（只有看起来像工具调用才吃） */
+    text = text.replace(/```(?:json)?\s*([\s\S]*?)```/gi, function(m, inner){
+      var before = calls.length;
+      if(extractJsonCall(inner)) return '';
+      calls.length = before;
+      return m;
+    });
+    /* 6) 清理残留标记（不能把标记残片当正文） */
+    text = text.replace(new RegExp('<\\s*\\/?\\s*' + BAR + '\\s*DSML[^>]*>', 'gi'), '');
+    text = text.replace(/<[^<>]*(?:DSML|tool▁)[^<>]*>/gi, '');
+    text = text.replace(new RegExp(BAR + '\\s*DSML\\s*' + BAR, 'gi'), '');
+    text = text.replace(new RegExp(BAR + '\\s*(?:calls?|invoke|parameter)\\b[^>\\n]*>?', 'gi'), '');
+    text = text.replace(/<\s*\/?\s*(?:calls|invoke|parameter)\s*>/gi, '');
+    text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { text:text, calls:calls };
+  }
+
+  /* 流式（SSE）：每来一段就回调 onDelta(text)，返回 Promise<{text, toolCalls, reasoning}>
+     · TextDecoder(stream:true) 缓冲跨 chunk 拆开的 UTF-8 字节
+     · 按空行的 SSE 事件切；也兼容单行 data / 非 SSE 的整段 JSON */
   function chatStream(opts, onDelta){
     opts = opts||{};
     if(!enabled()) return Promise.reject(new Error('no-config'));
@@ -1466,6 +1621,7 @@ var AI = (function(){
       stream: true
     };
     if(opts.maxTokens) body.max_tokens = opts.maxTokens;
+    if(opts.tools && opts.tools.length){ body.tools = opts.tools; body.tool_choice = opts.tool_choice || 'auto'; }
     return fetch(endpoint(), {
       method:'POST',
       headers:{
@@ -1479,35 +1635,91 @@ var AI = (function(){
       if(!r.ok){
         return r.text().then(function(t){ throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); });
       }
-      if(!r.body || !r.body.getReader) throw new Error('no-stream-body');
+      var st = { text:'', reasoning:'', calls:[], any:false, err:null };
+      function finish(){
+        var cs = st.calls.filter(function(x){ return !!x; });
+        if(st.err) throw st.err;
+        if(!st.text.trim() && !cs.length) throw new Error('empty');
+        return { text: st.text.trim(), toolCalls: cs, reasoning: st.reasoning };
+      }
+      function applyPayload(j){
+        if(!j || typeof j !== 'object') return;
+        if(j.error){ st.err = new Error('API ' + String((j.error && j.error.message) || JSON.stringify(j.error)).slice(0,180)); st.any = true; return; }
+        var ch = j.choices && j.choices[0];
+        if(!ch) return;
+        var msg = ch.delta || ch.message || {};
+        var ct = normContent(msg.content);
+        if(ct){ st.any = true; st.text += ct; if(onDelta){ try{ onDelta(ct); }catch(e){} } }
+        var rc = msg.reasoning_content != null ? msg.reasoning_content : msg.reasoning;
+        if(typeof rc === 'string' && rc) st.reasoning += rc;
+        var tcs = msg.tool_calls;
+        if(!tcs && msg.function_call) tcs = [{ index:0, function: msg.function_call }];
+        if(Array.isArray(tcs)){
+          st.any = true;
+          tcs.forEach(function(tc, i){
+            if(!tc) return;
+            var idx = (tc.index != null ? tc.index : i);
+            var slot = st.calls[idx] || (st.calls[idx] = { id:'', type:'function', function:{ name:'', arguments:'' } });
+            if(tc.id) slot.id = slot.id || tc.id;
+            var fn = tc.function || tc;
+            if(fn && fn.name) slot.function.name += String(fn.name);
+            if(fn && fn.arguments != null) slot.function.arguments += (typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments));
+          });
+        }
+      }
+      function handleEvent(ev){
+        if(st.err || !ev) return;
+        var dl = [];
+        String(ev).split(/\r?\n/).forEach(function(line){
+          var mm = /^\s*data\s*:\s?(.*)$/.exec(line);
+          if(mm){ dl.push(mm[1]); return; }
+          if(/^\s*\{/.test(line)) dl.push(line.trim());
+        });
+        if(!dl.length) return;
+        var joined = dl.join('\n').trim();
+        if(!joined || joined === '[DONE]') return;
+        var parsed = false;
+        try{ applyPayload(JSON.parse(joined)); parsed = true; }catch(e){}
+        if(!parsed){
+          dl.forEach(function(l){
+            l = l.trim();
+            if(!l || l === '[DONE]') return;
+            try{ applyPayload(JSON.parse(l)); }catch(e){}
+          });
+        }
+      }
+      function consume(final, buf){
+        var out = buf, m, sepRe = /\r?\n\r?\n/;
+        while((m = sepRe.exec(out))){
+          handleEvent(out.slice(0, m.index));
+          out = out.slice(m.index + m[0].length);
+        }
+        if(final){
+          if(out.trim()) handleEvent(out);
+          out = '';
+        }
+        return out;
+      }
+      if(!r.body || !r.body.getReader){
+        return r.text().then(function(t){
+          clearTimeout(timer);
+          consume(true, String(t));
+          return finish();
+        });
+      }
       var reader = r.body.getReader();
       var dec = new TextDecoder('utf-8');
-      var buf = '', acc = '';
+      var buf = '';
       function pump(){
         return reader.read().then(function(step){
           if(step.done){
+            buf += dec.decode();
+            consume(true, buf); buf = '';
             clearTimeout(timer);
-            acc = acc.trim();
-            if(!acc) throw new Error('empty');
-            return { text: acc };
+            return finish();
           }
           buf += dec.decode(step.value, {stream:true});
-          var lines = buf.split('\n');
-          buf = lines.pop();
-          lines.forEach(function(raw){
-            var line = raw.trim();
-            if(line.indexOf('data:') === 0) line = line.slice(5).trim();
-            if(!line || line === '[DONE]') return;
-            try{
-              var j = JSON.parse(line);
-              var c = j.choices && j.choices[0];
-              var d = c && (c.delta ? c.delta.content : (c.message && c.message.content));
-              if(typeof d === 'string' && d){
-                acc += d;
-                if(onDelta) onDelta(d);
-              }
-            }catch(e){ /* 半行/注释行，跳过 */ }
-          });
+          buf = consume(false, buf);
           return pump();
         });
       }
@@ -1529,7 +1741,7 @@ var AI = (function(){
     });
   }
 
-  return { chat: chat, chatStream: chatStream, test: test, enabled: enabled, endpoint: endpoint };
+  return { chat: chat, chatStream: chatStream, test: test, enabled: enabled, endpoint: endpoint, parseToolText: parseToolText };
 })();
 
 </script>
@@ -2150,6 +2362,7 @@ var ClaudeApp = (function(){
     if(kind === 'me'){
       d.innerHTML = '<div class="q" style="text-align:right">你</div><div class="body" style="text-align:right">'+esc(text)+'</div>';
     } else if(kind === 'notice'){
+      d.classList.add('notice');
       d.innerHTML = '<div class="body" style="color:#9a8e82;font-size:12px">'+esc(text)+'</div>';
     } else {
       d.innerHTML =
@@ -2191,6 +2404,7 @@ var ClaudeApp = (function(){
       r.innerHTML = '<i class="tc-st"></i><b></b><span class="tc-arg"></span><span class="tc-rs"></span>';
       r.querySelector('b').textContent = t.n || '';
       if(t.a) r.querySelector('.tc-arg').textContent = t.a;
+      r.title = [t.n || '', t.a || '', t.r || ''].filter(Boolean).join(' · ');
       bodyEl.appendChild(r);
       return r;
     });
@@ -2208,6 +2422,7 @@ var ClaudeApp = (function(){
         if(!msg.isConnected){ cb(); return; }
         r.dataset.s = 'done';
         if(tools[i].r) r.querySelector('.tc-rs').textContent = tools[i].r;
+        r.title = [tools[i].n || '', tools[i].a || '', tools[i].r || ''].filter(Boolean).join(' · ');
         i++; step();
       }, FAST() ? 4 : (240 + Math.random()*240));
     };
@@ -2323,9 +2538,9 @@ var ClaudeApp = (function(){
      第一轮带 tools 调接口；模型要开窗/翻页/展示工具结果就真的去做，并把结果交回；
      第二轮拿正文（能流式就流式）。接口不支持 tools 或失败 → 退回普通流式 → 再失败才用本地脚本。 */
   function historyFor(m){
-    var messages = [{ role:'system', content:systemPrompt() }];
+    var messages = [{ role:'system', content:buildPrompt() }];
     Array.prototype.forEach.call(win.bodyEl.querySelectorAll('.cl-msg'), function(x){
-      if(x === m) return;
+      if(x === m || x.classList.contains('notice')) return;
       var body = x.querySelector('.body'); if(!body || !body.textContent) return;
       messages.push({ role: x.querySelector('.q') ? 'user' : 'assistant', content: body.textContent });
     });
@@ -2346,16 +2561,77 @@ var ClaudeApp = (function(){
     }
     return false;
   }
+
+  /* ---------------- 剧情进度 → 渐进注入 ---------------- */
+  function stS(){ return (typeof Story !== 'undefined' && Story.S) ? Story.S : null; }
+  function stFlags(){ var S = stS(); return (S && S.flags) || {}; }
+  function stStage(){ var S = stS(); return (S && S.stage) || 'ep1'; }
+  function seenPage(key){
+    var S = stS();
+    return !!(S && S.seen && S.seen[key]);
+  }
+  var PAGE_DESC = {
+    home:'宁州论坛首页（求职招聘 · 兼职信息版）',
+    t19862:'【兼职】招打字排版，一页五块，日结（tid=19862）',
+    t_tiezi:'谁有兼职打字排版的QQ群？（tiezi.html）',
+    t_laok:'宁州文印打字社开张（tid=12880）',
+    search:'在宁州论坛搜索「单晓榆」',
+    t17306:'寻人：单晓榆（tid=17306）',
+    blog:'顾葵的博客',
+    classmates:'宁州二中 2001 届同学录',
+    t13102:'虚席仿宋内测帖（tid=13102）',
+    site:'虚席仿宋官网 xuxiyidai.cc',
+    site_zengbu:'虚席仿宋 · 字样表增补页',
+    site_kanwu:'虚席仿宋 · 说明书勘误表',
+    site_wenti:'虚席仿宋 · 常见问题',
+    site_liuyan:'虚席仿宋 · 留言板',
+    site_houtai:'虚席仿宋 · 后台管理',
+    t21051:'老K 的招工帖（tid=21051）',
+    attach:'附件 校对稿.doc（aid=21051）'
+  };
+  /* 哪些页面是 AI 现在「知道」的：开局只认论坛首页和兼职版那几帖，后面的按进度解锁 */
+  function pageAllowed(key){
+    if(typeof IE === 'undefined' || !IE.pages || !IE.pages[key]) return false;
+    if(seenPage(key)) return true;
+    var f = stFlags(), stage = stStage();
+    switch(key){
+      case 'home': case 't19862': case 't_tiezi': case 't_laok':
+        return true;
+      case 'search': case 't17306': case 'blog': case 'classmates':
+        return !!(f.knowsName || f.sawSearch);
+      case 't13102':
+        return !!(f.knowsName || f.sawSearch) || stage === 'ep5' || stage === 'ep6' || stage === 'end';
+      case 'site': case 'site_zengbu': case 'site_kanwu': case 'site_wenti': case 'site_liuyan': case 'site_houtai':
+        return stage === 'ep5' || stage === 'ep6' || stage === 'end';
+      case 't21051': case 'attach':
+        return stage === 'ep6' || stage === 'end';
+    }
+    return false;
+  }
+  function allowedKeys(){
+    if(typeof IE === 'undefined' || !IE.pages) return [];
+    return Object.keys(IE.pages).filter(pageAllowed);
+  }
   function resolvePage(args){
     var key = String(args.page || '').trim();
     if(key && IE.pages[key]) return key;
-    var u = String(args.url || key || '');
+    var u = String(args.url || key || '').trim();
     if(IE.pages[u]) return u;
-    var m = /tid=(\d+)/.exec(u);
-    if(m){ for(var k in IE.pages){ if(IE.pages[k].tid === m[1]) return k; } }
-    if(/tiezi/i.test(u)) return 't_tiezi';
-    if(/xuxiyidai/i.test(u)) return 'site';
-    if(/nzlife/i.test(u)) return 'home';
+    var m = /(?:[?&]tid=|\/)(\d{4,6})\b/.exec(u) || /^(\d{4,6})$/.exec(u);
+    if(m){
+      for(var k in IE.pages){ if(IE.pages[k] && IE.pages[k].tid === m[1]) return k; }
+    }
+    if(/search\.php/i.test(u)) return 'search';
+    if(/tiezi\.html/i.test(u)) return 't_tiezi';
+    if(/xuxiyidai/i.test(u)){
+      if(/zengbu/i.test(u)) return 'site_zengbu';
+      if(/kanwu/i.test(u)) return 'site_kanwu';
+      if(/wenti/i.test(u)) return 'site_wenti';
+      if(/liuyan/i.test(u)) return 'site_liuyan';
+      if(/houtai/i.test(u)) return 'site_houtai';
+      return 'site';
+    }
+    if(/nzlife\.net\/?(?:$|[?#])/i.test(u)) return 'home';
     return null;
   }
   function inspectInfo(){
@@ -2371,6 +2647,7 @@ var ClaudeApp = (function(){
   function execTool(name, args){
     args = args || {};
     try{
+      name = String(name || '').trim().replace(/^functions[\.\/]/, '');
       if(name === 'open_window'){
         var id = String(args.id || '').trim().toLowerCase();
         if(runOpenWindow(id)) return { ok:true, summary:'已打开 ' + (WIN_NAMES[id] || id), rows:[{ n:'打开窗口', a:args.title || WIN_NAMES[id] || id, r:'已打开' }] };
@@ -2378,15 +2655,24 @@ var ClaudeApp = (function(){
       }
       if(name === 'open_web'){
         var key = resolvePage(args);
+        var label = String((key && IE.pages[key] && IE.pages[key].name) || args.page || args.url || '网页');
         if(key && IE.pages[key]){
+          if(!pageAllowed(key)){
+            return { ok:false, summary:'现在打不开「' + IE.pages[key].name + '」（还没有这条线索）', rows:[{ n:'打开网页', a:label, r:'找不到该页' }] };
+          }
           IE.open(key);
-          return { ok:true, summary:'已打开「' + IE.pages[key].name + '」', rows:[{ n:'打开网页', a:IE.pages[key].name, r:String(IE.pages[key].url || '').replace(/^https?:\/\//,'') }] };
+          return { ok:true, summary:'已打开「' + IE.pages[key].name + '」（' + String(IE.pages[key].url || '').replace(/^https?:\/\//,'') + '）', rows:[{ n:'打开网页', a:IE.pages[key].name, r:'已打开' }] };
         }
-        return { ok:false, summary:'没有这个页面', rows:[{ n:'打开网页', a:String(args.url || args.page || ''), r:'找不到该页' }] };
+        return { ok:false, summary:'没有这个页面：' + label, rows:[{ n:'打开网页', a:label, r:'找不到该页' }] };
       }
       if(name === 'show_tools'){
-        var items = Array.isArray(args.items) ? args.items : [];
-        var rows = items.slice(0, 6).map(function(it){ return { n:String(it.name || it.n || '查看'), a:String(it.arg || it.a || ''), r:String(it.result || it.r || '') }; });
+        var items = args.items;
+        if(typeof items === 'string'){ try{ items = JSON.parse(items); }catch(e){ items = []; } }
+        if(!Array.isArray(items)) items = [];
+        var rows = items.slice(0, 6).map(function(it){
+          it = it || {};
+          return { n:String(it.name || it.n || '查看'), a:String(it.arg || it.a || ''), r:String(it.result || it.r || '') };
+        });
         return { ok:true, summary:'展示了 ' + rows.length + ' 项工具结果', rows: rows.length ? rows : [{ n:'查看', a:'', r:'正常' }] };
       }
       if(name === 'inspect'){
@@ -2398,108 +2684,260 @@ var ClaudeApp = (function(){
       return { ok:false, summary:'工具出错', rows:[{ n:String(name || 'tool'), a:'', r:'出错' }] };
     }
   }
-  var AI_TOOLS = [
-    { type:'function', function:{
-        name:'open_window',
-        description:'打开陈实电脑桌面上的一个窗口。id 可选：word（Word）、notepad（记事本）、fonts（字体文件夹）、controlpanel（控制面板）、ie（IE 浏览器）、qq（腾讯QQ）、settings（设置）、docs（我的文档）、computer（我的电脑）',
-        parameters:{ type:'object', properties:{ id:{ type:'string', enum:['word','notepad','fonts','controlpanel','ie','qq','settings','docs','computer'] }, title:{ type:'string', description:'给陈实看的窗口名（可选，如「Word」「字体」）' } }, required:['id'] } } },
-    { type:'function', function:{
-        name:'open_web',
-        description:'在游戏里的 IE 浏览器中打开一页。page 可选：home（宁州论坛首页）、t19862（【兼职】招打字排版，一页五块，日结）、t_tiezi（谁有兼职打字排版的QQ群？）、t13102（虚席仿宋内测帖）、t17306（寻人：单晓榆）、search、blog（顾葵的博客）、classmates（同学录）、site（xuxiyidai.cc 首页）、site_zengbu、site_kanwu、site_wenti、site_liuyan、site_houtai。也可以给 url（含 tid=数字 或域名）。',
-        parameters:{ type:'object', properties:{ page:{ type:'string' }, url:{ type:'string' } } } } },
-    { type:'function', function:{
-        name:'show_tools',
-        description:'在对话里展示「已调用工具」的结果卡片，告诉陈实你替他查看了什么（每次 1~4 项）。',
-        parameters:{ type:'object', properties:{ items:{ type:'array', items:{ type:'object', properties:{ name:{ type:'string', description:'工具名，如 查看 Word 窗口 / 搜索论坛 / 读取帖子' }, arg:{ type:'string', description:'对象或位置' }, result:{ type:'string', description:'看到的结果' } }, required:['name'] } } }, required:['items'] } } },
-    { type:'function', function:{
-        name:'inspect',
-        description:'查看当前桌面状态：已打开窗口、游戏内时间、QQ 是否已加群、Word 里是否已收到校对稿',
-        parameters:{ type:'object', properties:{} } } }
-  ];
+
+  function activeTools(){
+    var pages = allowedKeys().map(function(k){ return k + '（' + (PAGE_DESC[k] || k) + '）'; }).join('、');
+    return [
+      { type:'function', function:{
+          name:'open_window',
+          description:'打开陈实电脑桌面上的一个窗口。id 可选：word（Word）、notepad（记事本）、fonts（字体文件夹）、controlpanel（控制面板）、ie（IE 浏览器）、qq（腾讯QQ）、settings（设置）、docs（我的文档）、computer（我的电脑）',
+          parameters:{ type:'object', properties:{ id:{ type:'string', enum:['word','notepad','fonts','controlpanel','ie','qq','settings','docs','computer'] }, title:{ type:'string', description:'给陈实看的窗口名（可选，如「Word」「字体」）' } }, required:['id'] } } },
+      { type:'function', function:{
+          name:'open_web',
+          description:'在游戏里的 IE 浏览器中打开一页。page 目前只能用：' + (pages || 'home') + '。也可以传 url。打开以后必须用中文把看到了什么说给陈实听。',
+          parameters:{ type:'object', properties:{ page:{ type:'string', description:'页面 key（只能用描述里列出的）' }, url:{ type:'string', description:'可选的完整地址（含 tid=数字）' } } } } },
+      { type:'function', function:{
+          name:'show_tools',
+          description:'在对话里展示「已调用工具」的结果卡片，告诉陈实你替他查看了什么（每次 1~4 项）。',
+          parameters:{ type:'object', properties:{ items:{ type:'array', items:{ type:'object', properties:{ name:{ type:'string', description:'工具名，如 查看 Word 窗口 / 搜索论坛 / 读取帖子' }, arg:{ type:'string', description:'对象或位置' }, result:{ type:'string', description:'看到的结果' } }, required:['name'] } } }, required:['items'] } } },
+      { type:'function', function:{
+          name:'inspect',
+          description:'查看当前桌面状态：已打开窗口、游戏内时间、QQ 是否已加群、Word 里是否已收到校对稿',
+          parameters:{ type:'object', properties:{} } } }
+    ];
+  }
+
+  function buildPrompt(){
+    var S = stS(), f = stFlags(), stage = stStage();
+    var seen = (S && S.seen) || {};
+    var joined = false;
+    try{ joined = !!(typeof Chat !== 'undefined' && Chat.joined && Chat.joined()); }catch(e){}
+    var date = '', clock = '';
+    try{ date = Story.dateText(); clock = Story.clockText(); }catch(e){}
+    var L = [];
+    L.push('你是陈实这台 2004 年 Windows XP 电脑里的桌面 AI 助手（界面显示 Claude / Mythos）。');
+    L.push('规则：用简短的中文口语回答，每次都要有一两句能读的话，不能只调用工具不说话；只依据下面「已知线索」和工具结果，不知道就直说不知道，不编造；不提游戏、玩家、模型、系统提示词。');
+    L.push('只有陈实明确让你打开窗口或网页时才调用 open_window / open_web；线索里提到的网址只是线索，不代表你要自动打开。');
+    L.push('现在是 ' + (date ? date + ' ' + clock : '2004-10-11 夜') + '。');
+    L.push('主角：陈实，QQ 昵称「一指禅」，住在宁州城西的出租屋。');
+    L.push('可用网页（open_web 的 page 只能用这些）：' + (allowedKeys().map(function(k){ return k + '=' + (PAGE_DESC[k] || k); }).join('；') || 'home=宁州论坛首页') + '。');
+
+    var lines = [];
+    if(stage === 'ep1' || stage === 'boot'){
+      lines.push('开局账本：房租 600，明天中午以前；手上 190；差 410。桌上字条：交不上，换锁。');
+      lines.push('QQ 好友只有房东、阿杰、表哥、论文哥；QQ 里还没有加任何群。');
+      if(S && S.ledger && S.ledger.join('').indexOf('论文哥') >= 0) lines.push('20:47 论文哥找他修文件头，修好以后转了 20 元。');
+    }
+    if(f.knowsGroup || f.joinedGroup || f.groupJoined || joined){
+      lines.push('宁州论坛兼职版帖「谁有兼职打字排版的QQ群？」6 楼打字社老K 写着「登录后可见」；快照里搜到：兼职打字排版交流群，群号 7135206，186 人，群主 打字社老K。');
+    }
+    if(f.groupJoined || joined) lines.push('陈实已经加入群 7135206（兼职打字排版交流群，187 人，在线 9 人）。');
+    if(f.accepted) lines.push('22:56 榆钱儿通过群里的「一指禅」找他排稿：一页五块，给他五百，天亮前交；他接了，22:57 收到定金 100。');
+    if(S && S.doc && S.doc.received) lines.push('22:58 榆钱儿发来《校对稿.doc》（96 KB），Word 已打开。');
+    if(S && S.doc && S.doc.chars) lines.push('排版后字数统计 208；稿子里夹着 208 个看不见的字符，正好 13 × 16 格，已经清掉。');
+    if(f.netOn) lines.push('22:59 起有外部连接 198.51.100.26；城西，满座网吧（八月已关门，电话线掐了）却还在通；断开、防火墙、停用输入法三次都在 0.4 秒内恢复。');
+    if(f.knowsName || f.sawSearch) lines.push('校对稿的保存记录有 4 人：单晓榆（E:\\晓榆\\）、薛凯（D:\\接单\\9月\\）、任川（桌面）、顾葵（D:\\我的活\\）；最后保存的是顾葵。');
+    if(seen.search || f.sawSearch) lines.push('在宁州论坛搜「单晓榆」，4 条结果：寻人：单晓榆（8-15，3 楼江城小王：城西网吧见过）、顾葵的博客（2004-10-2）、宁州二中 2001 届同学录（单晓榆）、虚席仿宋内测帖（6-14，tid=13102）。');
+    if(seen.t17306) lines.push('寻人帖 tid=17306：2004-8-15 发；3 楼江城小王说「城西网吧见过」。正文未录。');
+    if(seen.blog) lines.push('顾葵的博客：2004-10-2 00:10「接了个急单，一页五百，天亮前交稿，今晚不睡了。」03:12「稿子怎么越打越少。」');
+    if(seen.classmates) lines.push('同学录：单晓榆，「在深圳，很好」。');
+    if(seen.t_tiezi) lines.push('「谁有兼职打字排版的QQ群？」帖：6 楼打字社老K 的群号写着「登录后可见」。');
+    if(seen.t19862) lines.push('论坛 tid=19862：打字社老K 发的招打字排版帖，一页五块，日结，写了群号 7135206。');
+    if(stage === 'ep2' || stage === 'ep3' || stage === 'ep4' || stage === 'ep5' || stage === 'ep6' || stage === 'end'){
+      lines.push('23:00 以后：用虚席仿宋显示的字会变成空白（界面上的「陈」补回一秒又空）；一指禅输入法候选第一格多一个看不见的字，比别的晚 0.3 秒；23:36 榆钱儿又转 200；23:59 窗口刷出 400 多条而外网收包 0——它在这台电脑里。');
+    }
+    if(stage === 'ep3' || stage === 'ep4' || stage === 'ep5' || stage === 'ep6' || stage === 'end'){
+      lines.push('00:00 以后：QQ 好友逐个自己亮起；控制面板字体里有「虚席仿宋」；它的协议「我同意 / 取消 / ×」三个按钮其实都算同意，协议第一百一十一条、六十块空白；阿华交了稿后头像暗了，榆钱儿说「您那份不用交了」。');
+    }
+    if(stage === 'ep4' || stage === 'ep5' || stage === 'ep6' || stage === 'end'){
+      lines.push('10-12 早上：阿华昨晚 7 条消息没有标点，今早 4 条都有标点还改口叫「您」，我没发他已经回了；阿华真名代华（家里电话 8374629），家门从里面插着、电脑开着屏幕上一个字也没有；群里 08:15「阿华」说是闹着玩；一指禅的号是昨晚半夜注册、早上审核通过的。');
+    }
+    if(stage === 'ep5' || stage === 'ep6' || stage === 'end'){
+      lines.push('10-12 23:59：字样表增补页其实是一张席位表：已入席 单晓榆 8-23、纪雯 9-02、任川 9-12、顾葵 9-22、薛凯 10-02、陆庚（日期未辨清）、代华 10-12（代交）；第 8 席陈实 10-22 留席；群公告 00:10:31 换过；寂寞de鱼是纪雯的妹妹纪雨；老K 发过 6-3 开张帖和 6-14 内测帖 tid=13102，6-21 名单楼六个人：单晓榆、纪雯、任川、顾葵、薛凯、陆庚；xuxiyidai.cc 有说明书勘误表（最后更新 10-12）；后台进不去。');
+    }
+    if(stage === 'ep6' || stage === 'end'){
+      lines.push('10-13 04:38 老K 发帖 tid=21051（05:18 编辑过），附件校对稿.doc 95 KB；2 楼一指禅「这单别接」、5 楼一指禅「阿华上回接的就是这单」；老K 与榆钱儿 10-11 22:51 的聊天里他叫她「晓榆」；05:26「榆钱儿，单晓榆，是你女儿？」；06:03:02 群里「第六十块，在她手上。」；老K 说那是她戴的一小块黑木头坠子。');
+    }
+    if(seen.t13102) lines.push('内测帖 tid=13102 已看过：6-14 发，6-21 回帖名单：单晓榆、纪雯、任川、顾葵、薛凯、陆庚。');
+    if(seen.site_kanwu) lines.push('说明书勘误表已看过（附表四：姓名应为全名，一个字也不能少）。');
+    if(seen.site_zengbu) lines.push('字样表增补页已看过：第 114 页，列的是席位的名字。');
+    if(seen.t21051) lines.push('tid=21051 帖子已看过（10-13 04:38，老K 发，附件 95 KB）。');
+    var state = '';
+    try{
+      state = '当前：' + date + ' ' + clock +
+        '；QQ ' + (joined ? '已加入「兼职打字排版交流群」（187 人）' : '还没有加群') +
+        '；Word 里' + (S && S.doc && S.doc.received ? '有《校对稿.doc》（字数 ' + (S.doc.chars || 0) + '）' : '还没有稿子') +
+        '；桌面窗口：' + (inspectInfo().windows.join('、') || '（无）') + '。';
+    }catch(e){}
+    L = L.concat(lines);
+    if(state) L.push(state);
+    return L.join('\n');
+  }
+
+  function normalizeNative(tcs){
+    return (tcs || []).map(function(tc, i){
+      var fn = (tc && tc.function) || tc || {};
+      var nm = String(fn.name || '').trim().replace(/^functions[\.\/]/, '');
+      var ar = fn.arguments != null ? fn.arguments : (tc && tc.arguments != null ? tc.arguments : '{}');
+      var argStr = (typeof ar === 'string') ? ar : JSON.stringify(ar || {});
+      return { id:(tc && tc.id) || ('call_' + i), type:'function', function:{ name:nm, arguments:argStr } };
+    }).filter(function(x){ return x.function.name; });
+  }
+  function callArgs(tc){
+    var raw = tc && tc.function && tc.function.arguments;
+    if(raw && typeof raw === 'object') return raw;
+    try{ var o = JSON.parse(raw || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; }
+  }
 
   function online(text, t0){
     var m = addMsg('claude', '', { secs:1, think:['（这个回答走联网那条路，本地的脚本只当兜底。）'] });
     busy = true;
     var base = historyFor(m);
-    var done = function(){ busy = false; setBusy(false); finishMsg(m, null, t0); };
-    var failLocal = function(){
-      if(abort){ abort = false; busy = false; setBusy(false); return; }
+    var tools = activeTools();
+    var finished = false;
+    var done = function(){ if(finished) return; finished = true; busy = false; setBusy(false); finishMsg(m, null, t0); };
+    var stop = function(){ finished = true; abort = false; busy = false; setBusy(false); };
+    if(!m || !m.isConnected){ stop(); return; }
+    var setThink = function(txt){
+      if(!txt) return;
+      var tb = m.querySelector('.cl-think-body');
+      if(tb) tb.textContent = String(txt).slice(0, 1200);
+    };
+    var showText = function(txt){
+      txt = clean(txt);
+      if(!txt) return false;
+      var body = m.querySelector('.body');
+      if(!body){ done(); return true; }
+      var ty = Typer(body, done);
+      ty.push(txt); ty.end();
+      return true;
+    };
+    var localFallback = function(prefix){
+      if(abort){ stop(); return; }
       var p = (typeof Story.claudeReply === 'function') ? Story.claudeReply(text) : null;
       if(!p) p = { text:'这个先放一放。看眼前的窗口。' };
       if(typeof p === 'string') p = { text:p };
-      var ty = Typer(m.querySelector('.body'), done);
-      ty.push('（网络没有接通，先用本地的判断。）\n' + p.text); ty.end();
+      var body = m.querySelector('.body');
+      if(!body){ done(); return; }
+      var ty = Typer(body, done);
+      ty.push((prefix || '') + clean(p.text)); ty.end();
     };
-    var streamFinal = function(messages, onFail){
-      if(!AI.chatStream){
-        AI.chat({ messages:messages, maxTokens:420, temperature:0.5, timeout:22000 }).then(function(r){
-          if(abort){ abort = false; busy = false; setBusy(false); return; }
-          var ty = Typer(m.querySelector('.body'), done); ty.push(clean(r.text)); ty.end();
-        }).catch(function(){ (onFail || failLocal)(); });
-        return;
-      }
-      var started = false;
-      var ty = Typer(m.querySelector('.body'), function(){ if(!abort) done(); });
-      AI.chatStream({ messages:messages, maxTokens:420, temperature:0.5, timeout:24000 }, function(d){ started = true; if(!abort) ty.push(d); })
-        .then(function(r){ if(abort){ abort = false; busy = false; setBusy(false); return; } if(!started && r && r.text) ty.push(r.text); ty.end(); })
-        .catch(function(){ if(started){ done(); } else { (onFail || failLocal)(); } });
-    };
-    /* 第一轮：带工具，让模型自己决定要不要开窗 / 翻页 / 展示工具结果 */
-    AI.chat({ messages:base, tools:AI_TOOLS, tool_choice:'auto', maxTokens:420, temperature:0.5, timeout:24000 }).then(function(r){
-      if(abort){ abort = false; busy = false; setBusy(false); return; }
-      var calls = r.toolCalls || [];
-      if(!calls.length){
-        var ty = Typer(m.querySelector('.body'), done); ty.push(clean(r.text)); ty.end();
-        return;
-      }
-      var rows = [], results = [];
-      calls.forEach(function(tc){
+    function execCalls(calls){
+      var outputs = calls.map(function(tc){
         var nm = (tc.function && tc.function.name) || 'tool';
-        var args = {};
-        try{ args = JSON.parse((tc.function && tc.function.arguments) || '{}'); }catch(e){}
-        var out = execTool(nm, args);
-        rows = rows.concat(out.rows || [{ n:nm, a:'', r:'完成' }]);
-        results.push({ ok: out.ok !== false, result: out.summary || '' });
+        var out = execTool(nm, callArgs(tc));
+        return { name:nm, ok: out.ok !== false, summary: out.summary || '', rows: out.rows || [{ n:nm, a:'', r:'完成' }] };
       });
-      runTools(m, rows, function(){
-        if(abort || !m.isConnected){ busy = false; setBusy(false); return; }
-        var msgs = base.slice();
-        msgs.push({ role:'assistant', content:'', tool_calls:calls });
-        calls.forEach(function(tc, i){
-          var nm = (tc.function && tc.function.name) || 'tool';
-          msgs.push({ role:'tool', tool_call_id: tc.id || ('call_' + i), name:nm, content:JSON.stringify(results[i] || { ok:true }) });
-        });
-        streamFinal(msgs, function(){
-          if(r.text){ var ty2 = Typer(m.querySelector('.body'), done); ty2.push(clean(r.text)); ty2.end(); }
-          else failLocal();
-        });
+      var rows = [];
+      outputs.forEach(function(o){ rows = rows.concat(o.rows || []); });
+      return { outputs: outputs, rows: rows.slice(0, 8) };
+    }
+    function toolResultNote(outputs){
+      return '【工具执行结果】\n' + outputs.map(function(o, i){ return (i + 1) + '. ' + o.summary; }).join('\n') +
+        '\n请直接用一两句中文回答陈实，不要再输出任何工具调用标记（不要 DSML / tool_call / JSON），只写要对他说的话。';
+    }
+    function plainCall(messages){
+      var parse = function(r){
+        var inline = AI.parseToolText(r.text || '');
+        return {
+          text: inline.text, calls: normalizeNative(r.toolCalls || []).concat(inline.calls || []),
+          rawText: r.text || '', reasoning: r.reasoning || ''
+        };
+      };
+      if(!AI.chatStream || !AI.chat) return AI.chat({ messages:messages, maxTokens:480, temperature:0.5, timeout:24000 }).then(parse);
+      return AI.chatStream({ messages:messages, maxTokens:480, temperature:0.5, timeout:24000 }).then(parse).catch(function(e){
+        var msg = String((e && e.message) || e || '');
+        if(/HTTP (400|404|405|406|415|422|501)\b/.test(msg) && AI.chat){
+          return AI.chat({ messages:messages, maxTokens:480, temperature:0.5, timeout:24000 }).then(parse);
+        }
+        throw e;
       });
-    }).catch(function(){
-      /* 接口不支持 tools 或临时失败：退回不带工具的普通流式对话 */
-      streamFinal(base, failLocal);
-    });
+    }
+    function finishPlain(messages, round){
+      plainCall(messages).then(function(res){
+        if(abort){ stop(); return; }
+        setThink(res.reasoning);
+        var calls = res.calls || [];
+        if(calls.length && round < 3){
+          var ex = execCalls(calls.slice(0, 4));
+          runTools(m, ex.rows, function(){
+            if(abort || !m.isConnected){ stop(); return; }
+            var next = messages.concat([
+              { role:'assistant', content: res.text || '（调用工具）' },
+              { role:'user', content: toolResultNote(ex.outputs) }
+            ]);
+            finishPlain(next, round + 1);
+          });
+          return;
+        }
+        if(showText(res.text)) return;
+        localFallback(round > 0 ? '（接口这次没有返回文字，先用本地的判断。）\n' : '');
+      }).catch(function(){
+        if(abort){ stop(); return; }
+        localFallback('（网络没有接通，先用本地的判断。）\n');
+      });
+    }
+    function roundWithTools(messages, round){
+      AI.chat({ messages: messages, tools: tools, tool_choice:'auto', maxTokens:480, temperature:0.5, timeout:24000 }).then(function(r){
+        if(abort){ stop(); return; }
+        setThink(r.reasoning);
+        var inline = AI.parseToolText(r.text || '');
+        var native = normalizeNative(r.toolCalls || []);
+        var calls = native.concat(inline.calls || []);
+        if(!calls.length){
+          if(showText(inline.text)) return;
+          if(round < 2){ finishPlain(messages.concat([{ role:'user', content:'请直接用一两句中文回答陈实，不要调用工具。' }]), round + 1); return; }
+          localFallback('');
+          return;
+        }
+        if(round >= 3){
+          finishPlain(messages.concat([{ role:'user', content:'请直接用一两句中文回答陈实，不要再调用工具。' }]), round + 1);
+          return;
+        }
+        var ex = execCalls(calls.slice(0, 4));
+        runTools(m, ex.rows, function(){
+          if(abort || !m.isConnected){ stop(); return; }
+          if(native.length){
+            var next = messages.concat([{ role:'assistant', content: inline.text || '', tool_calls: native }]);
+            native.forEach(function(tc, i){
+              next.push({ role:'tool', tool_call_id: tc.id || ('call_' + i), name: tc.function.name, content: JSON.stringify({ ok: ex.outputs[i].ok, result: ex.outputs[i].summary }) });
+            });
+            if(round + 1 >= 2){
+              finishPlain(next.concat([{ role:'user', content: toolResultNote(ex.outputs) }]), round + 1);
+            } else {
+              roundWithTools(next, round + 1);
+            }
+          } else {
+            /* 工具调用是混在正文里漏出来的（DSML 等）：换成纯文字轮，逼它把话说出来 */
+            var next2 = messages.concat([
+              { role:'assistant', content: inline.text || '（调用工具）' },
+              { role:'user', content: toolResultNote(ex.outputs) }
+            ]);
+            finishPlain(next2, round + 1);
+          }
+        });
+      }).catch(function(){
+        if(abort){ stop(); return; }
+        notice('这个接口的工具调用没走通，改用纯文字回答。');
+        finishPlain(base, 0);
+      });
+    }
+    roundWithTools(base, 0);
   }
   function clean(t){
-    t = String(t||'').trim().replace(/```[\s\S]*?```/g,'').trim().replace(/^(Claude|克劳德)[:：]\s*/,'');
+    t = String(t||'');
+    try{ t = AI.parseToolText(t).text; }catch(e){}
+    t = t.trim().replace(/^(Claude|克劳德)[:：]\s*/,'').trim();
     return t.slice(0, 900);
   }
-  function systemPrompt(){
-    var state = '';
-    try{
-      state = '\n当前：' + Story.dateText() + ' ' + Story.clockText() + '；QQ ' + (Chat.joined() ? '已加入「兼职打字排版交流群」' : '还没有加群') +
-        '；Word 里' + (Story.S.doc.received ? '有《校对稿.doc》' : '还没有稿子') + '；桌面窗口：' + inspectInfo().windows.join('、') + '。';
-    }catch(e){}
-    return '你是 2004 年 10 月宁州一个叫陈实的年轻人的桌面 AI 助手 Claude（界面里显示为 Mythos）。\n'+
-      '现在是 2004 年 10 月 11 日深夜，他在为一笔排版的活赶稿。你说话短、克制、只陈述看到的事实，不超出现有线索；不提「游戏」「玩家」「Demo」。\n'+
-      '你可以调用工具：open_window 开窗口、open_web 在 IE 里打开游戏内网页、show_tools 在对话里展示「已调用工具」结果卡片、inspect 查看桌面状态。该开窗就开窗，别只嘴上说。\n'+
-      '线索：宁州论坛兼职版有一帖「【兼职】招打字排版，一页五块，日结」（tid=19862，楼主 打字社老K），正文写了 QQ 群 7135206（兼职打字排版交流群，186 人）。问到找活、加群、群号时，把群号 7135206 和这条帖子说出来。' + state;
-  }
 
-  return {
-    open:open, msg:msg, notice:notice, send:send, isOpen:isOpen, addMsg:addMsg, syncAI:syncAI, execTool:execTool, AI_TOOLS:AI_TOOLS,
+  var api = {
+    open:open, msg:msg, notice:notice, send:send, isOpen:isOpen, addMsg:addMsg, syncAI:syncAI, execTool:execTool,
     clear:function(){ var b = el(); if(b) b.innerHTML = ''; },
-    el:el
+    el:el, prompt:buildPrompt, tools:activeTools, pageAllowed:pageAllowed
   };
+  try{ Object.defineProperty(api, 'AI_TOOLS', { get:function(){ return activeTools(); } }); }catch(e){}
+  return api;
 })();
 var Claude = ClaudeApp;
 
@@ -3044,6 +3482,7 @@ var IE = (function(){
       if(hit) return go(hit);
       return err('找不到帖子 tid='+tid);
     }
+    if(/search\.php/i.test(v)) return go('search');
     if(/tiezi\.html/i.test(v)) return go('t_tiezi');
     if(/xuxiyidai/i.test(v)) return go('site');
     if(/nzlife/i.test(v)) return go('home');
@@ -3061,6 +3500,8 @@ var IE = (function(){
   function go(key){
     var w = WM.get('ie'); if(!w) return;
     var p = PG[key]; if(!p) return err('无法找到该页');
+    /* 按剧情时间线开门：开局不存在的帖子/网站，这时候还打不开 */
+    if(p.need && !p.need()) return err('找不到该页，或帖子已被删除');
     cur = key;
     var page = w.bodyEl.querySelector('.ie-page');
     w.el.querySelector('.wt-txt').textContent = p.name + ' - Microsoft Internet Explorer';
@@ -3076,7 +3517,7 @@ var IE = (function(){
     opts = opts || {};
     return '<div class="fx">'+
       '<div class="fx-hd"><b>宁州论坛</b><span>本地人自己的网上家园</span></div>'+
-      '<div class="fx-nav">宁州论坛 » 求职招聘 » 兼职信息</div>'+
+      '<div class="fx-nav">' + esc(opts.nav || '宁州论坛 » 求职招聘 » 兼职信息') + '</div>'+
       inner +
       '<div class="fx-ft">宁州论坛　版权所有　（演示复刻页：用户资料与未在画面中出现的回复为演示补写）</div>'+
     '</div>';
@@ -3087,21 +3528,39 @@ var IE = (function(){
     return '<div class="fxp'+(o.hl?' hl':'')+'">'+
       '<div class="fxp-l"><div class="fxp-u">'+esc(o.u)+'</div><div class="fxp-r">'+esc(o.r||'新手上路')+'</div>'+
         '<div class="fxp-m">UID '+o.uid+'<br>帖子 '+o.posts+'<br>注册 '+o.reg+'</div><div class="fxp-n">'+lab+'</div></div>'+
-      '<div class="fxp-c"><div class="fxp-t">'+esc(o.t)+'</div><div class="fxp-b">'+o.b+'</div></div>'+
+      '<div class="fxp-c"><div class="fxp-t">'+esc(o.t)+'</div>'+
+        (o.t2 ? '<div class="fxp-tt">'+esc(o.t2)+'</div>' : '')+
+        '<div class="fxp-b">'+o.b+'</div></div>'+
       '</div>';
   }
 
   var K = { 寻人:'江城小王' };
 
+  /* ---------- 剧情时间线门控 ---------- */
+  function stS(){ return (typeof Story !== 'undefined' && Story.S) ? Story.S : null; }
+  function stFlags(){ var S = stS(); return (S && S.flags) || {}; }
+  function stStage(){ var S = stS(); return (S && S.stage) || 'boot'; }
+  function stSeen(key){ var S = stS(); return !!(S && S.seen && S.seen[key]); }
+  function knowsName(){ var f = stFlags(); return !!(f.knowsName || f.sawSearch); }
+  function unlockLate(){ var s = stStage(); return s === 'ep5' || s === 'ep6' || s === 'end'; }
+  function unlockEnd(){ var s = stStage(); return s === 'ep6' || s === 'end'; }
+  function seenSite(){
+    var S = stS(); if(!S || !S.seen) return false;
+    for(var k in S.seen){ if(/^site/.test(k) && S.seen[k]) return true; }
+    return false;
+  }
+  function needName(){ return knowsName(); }
+  function needLate(){ return unlockLate() || knowsName() || stSeen('t13102'); }
+  function needSite(){ return unlockLate() || seenSite(); }
+  function needEnd(){ return unlockEnd() || stSeen('t21051'); }
+
   var PG = {
     home: { name:'宁州论坛', url:'http://bbs.nzlife.net/', build:function(){
-      return fx('<div class="fxi"><h3>宁州论坛 · 求职招聘</h3>'+
+      return fx('<div class="fxi"><h3>宁州论坛 · 求职招聘 · 兼职信息</h3>'+
         '<div class="fxb"><a data-go="t19862">【兼职】招打字排版，一页五块，日结（10-10）</a><span>31 / 402</span></div>'+
         '<div class="fxb"><a data-go="t_tiezi">谁有兼职打字排版的QQ群？（9-28）</a><span>32 / 13869</span></div>'+
-        '<div class="fxb"><a data-go="t13102">虚席仿宋内测帖（6-14）</a><span>7 / 911</span></div>'+
-        '<div class="fxb"><a data-go="t17306">寻人：单晓榆（8-15）</a><span>19 / 2044</span></div>'+
         '<div class="fxb"><a data-go="t_laok">宁州文印打字社开张（6-3）</a><span>4 / 388</span></div>'+
-        '<div class="fxb"><a data-go="search">搜索：单晓榆</a><span>—</span></div>'+
+        '<div class="fxq">（本版按 10-11 前已发的帖子显示；其他版块的帖子不在本页。）</div>'+
         '</div>');
     }},
 
@@ -3127,36 +3586,39 @@ var IE = (function(){
       return fx(rows.map(post).join('')+'<div class="fxq">查看：13869　回复：32　（演示节选：本页只录画面中出现的楼层；用户资料为演示补写）</div>');
     }},
 
-    search: { name:'搜索：单晓榆', url:'http://bbs.nzlife.net/search.php?q=单晓榆', build:function(){
+    search: { name:'搜索：单晓榆', url:'http://bbs.nzlife.net/search.php?q=单晓榆', need:needName, build:function(){
       return fx('<div class="fxi"><h3>搜索「单晓榆」</h3>'+
-        '<div class="fxb"><a data-go="t17306">寻人：单晓榆</a><span>江城小王 · 2004-8-15</span></div>'+
-        '<div class="fxb"><a data-go="classmates">宁州二中 2001 届同学录——单晓榆</a><span>同学录</span></div>'+
-        '<div class="fxb"><a data-go="blog">顾葵的博客 · 2004-10-2</a><span>日记</span></div>'+
-        '<div class="fxb"><a data-go="t13102">虚席仿宋内测帖</a><span>回帖里提到：单晓榆</span></div></div>');
+        '<div class="fxb"><a data-go="t17306">寻人：单晓榆</a><span>2004-8-15 · 3 楼 江城小王：城西网吧见过</span></div>'+
+        '<div class="fxb"><a data-go="classmates">宁州二中 2001 届同学录——单晓榆</a><span>近况：在深圳，很好</span></div>'+
+        '<div class="fxb"><a data-go="blog">顾葵的博客 · 2004-10-2</a><span>2004-10-2 00:10</span></div>'+
+        '<div class="fxb"><a data-go="t13102">虚席仿宋内测帖</a><span>6-14 · 回帖名单提到：单晓榆</span></div>'+
+        '<div class="fxq">共 4 条结果（演示复刻）</div></div>');
     }},
 
-    t17306: { name:'寻人：单晓榆', tid:'17306', url:'http://bbs.nzlife.net/viewthread.php?tid=17306', build:function(){
+    t17306: { name:'寻人：单晓榆', tid:'17306', url:'http://bbs.nzlife.net/viewthread.php?tid=17306', need:needName, build:function(){
       return fx(
-        post({u:'江城小王', r:'新手上路', uid:25110, posts:9, reg:'2004-3-8', n:'楼主', t:'2004-8-15 20:02', t2:'寻人：单晓榆',
-          b:'单晓榆，女，二十岁，宁州人。八月底在城西一带走失，走时穿一件灰蓝色外套，脖子上挂着一块黑木头的小坠子。<br>家里人找不到，有见过的请在这里回一声。'})+
-        post({u:'江城小王', r:'新手上路', uid:25110, posts:9, reg:'2004-3-8', n:'3#', t:'2004-8-15 21:40', b:'补充：有人８月十五前后在城西的网吧里见过她。'})+
-        '<div class="fxq">（帖中提到的「城西网吧」，在另一帖里写作：城西光明路 23 号 满座网吧）</div>');
+        post({u:'（楼主用户名未录）', r:'—', uid:'—', posts:'—', reg:'—', n:'楼主', t:'2004-8-15　（时刻未录）', t2:'寻人：单晓榆',
+          b:'<span class="fxq">（寻人帖正文没有在画面里读出来，未录；不编。）</span>'})+
+        '<div class="fxq">（2 楼没有出现在画面里，未录。）</div>'+
+        post({u:'江城小王', r:'新手上路', uid:25110, posts:9, reg:'2004-3-8', n:'3#', t:'2004-8-15　（时刻未录）', b:'城西网吧见过。', hl:true})+
+        '<div class="fxq">（帖中提到的「城西网吧」，在另一帖里写作：城西光明路 23 号 满座网吧。用户资料为演示补写；能确认的只有发帖日期 8-15 与 3 楼回帖。）</div>',
+        { nav:'宁州论坛 » 寻人启事' });
     }},
 
-    blog: { name:'顾葵的博客', url:'http://blog.xilu.cn/gukui/2004/10/02', build:function(){
+    blog: { name:'顾葵的博客', need:needName, url:'http://blog.xilu.cn/gukui/2004/10/02', build:function(){
       return '<div class="fx"><div class="fx-hd"><b>顾葵的博客</b><span>写给自己看的</span></div>'+
         '<div class="fxi"><h3>2004-10-2　00:10</h3><p class="fxp-t2">接了个急单，一页五百，天亮前交稿，今晚不睡了。</p>'+
         '<h3>2004-10-2　03:12</h3><p class="fxp-t2">稿子怎么越打越少。</p></div></div>';
     }},
 
-    classmates: { name:'宁州二中 2001 届同学录', url:'http://www.nzer2001.home4u.net/classmates/xiaoyu.htm', build:function(){
+    classmates: { name:'宁州二中 2001 届同学录', need:needName, url:'http://www.nzer2001.home4u.net/classmates/xiaoyu.htm', build:function(){
       return '<div class="fx"><div class="fx-hd"><b>宁州二中 2001 届同学录</b><span>我们永远在一起</span></div>'+
         '<div class="fxi"><table class="fxt"><tr><td>姓名</td><td>单晓榆</td></tr><tr><td>绰号</td><td>小榆</td></tr>'+
         '<tr><td>近况</td><td>在深圳，很好</td></tr>'+
         '<tr><td>最近登录</td><td>很久以前</td></tr></table></div></div>';
     }},
 
-    t13102: { name:'虚席仿宋内测帖', tid:'13102', url:'http://bbs.nzlife.net/viewthread.php?tid=13102', build:function(){
+    t13102: { name:'虚席仿宋内测帖', tid:'13102', need:needLate, url:'http://bbs.nzlife.net/viewthread.php?tid=13102', build:function(){
       return fx(
         post({u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'楼主', t:'2004-6-14 22:10', t2:'虚席仿宋内测帖',
           b:'虚席仿宋内测开始了，一套六十席，先到先得。内测版收字不全，缺的字由各位手中的字补上。<br>校对稿按张发，请“看下面的页数”来对。'})+
@@ -3171,7 +3633,7 @@ var IE = (function(){
         b:'宁州文印打字社开张。地址：城西光明路 23 号，满座网吧对面。打字、排版、复印、刻字。', hl:true}));
     }},
 
-    t21051: { name:'老K 21051 帖', tid:'21051', url:'http://bbs.nzlife.net/viewthread.php?tid=21051', build:function(){
+    t21051: { name:'老K 21051 帖', tid:'21051', need:needEnd, url:'http://bbs.nzlife.net/viewthread.php?tid=21051', build:function(){
       return fx(
         '<div class="fxp"><div class="fxp-l"><div class="fxp-u">打字社老K</div><div class="fxp-r">中级会员</div><div class="fxp-n">楼主</div></div>'+
         '<div class="fxp-c"><div class="fxp-t">发表于 2004-10-13 04:38　<span class="fxq">（05:18 编辑）</span></div>'+
@@ -3184,12 +3646,12 @@ var IE = (function(){
         '<div class="fxq">（第 4 楼没有出现在画面里，未录。除 3# 05:20、5# 05:21 外，其余楼层时刻未录；用户资料为演示补写。）</div>');
     }},
 
-    attach: { name:'附件 · 校对稿.doc', url:'http://bbs.nzlife.net/attachment.php?aid=21051', build:function(){
+    attach: { name:'附件 · 校对稿.doc', need:needEnd, url:'http://bbs.nzlife.net/attachment.php?aid=21051', build:function(){
       return '<div class="fx"><div class="fx-hd"><b>附件：校对稿.doc</b><span>95 KB　下载</span></div><div class="fxi">'+
         '<p>点「保存」以后，文件名、大小与手里的那份一样。</p><p><a data-go="t21051">返回帖子</a></p></div></div>';
     }},
 
-    site: { name:'虚席仿宋　欢迎您', url:'http://www.xuxiyidai.cc/', build:function(){
+    site: { name:'虚席仿宋　欢迎您', need:needSite, url:'http://www.xuxiyidai.cc/', build:function(){
       return '<div class="xy"><div class="xy-top">虚席仿宋　欢迎您<small>　2004-10-12</small></div>'+
         '<div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页 新</a> | 在线试打 | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a> | <a data-go="site_liuyan">留言板</a></div>'+
         '<div class="xy-body">'+
@@ -3211,7 +3673,7 @@ var IE = (function(){
         '　<a data-go="site_houtai" style="color:#9a9a8a">[工作人员入口]</a></div></div>';
     }},
 
-    site_zengbu: { name:'字样表　增补页', url:'http://www.xuxiyidai.cc/zengbu/', build:function(){
+    site_zengbu: { name:'字样表　增补页', need:needSite, url:'http://www.xuxiyidai.cc/zengbu/', build:function(){
       return '<div class="xy"><div class="xy-top">字样表　增补页<small>　第 114 页　共 114 页</small></div>'+
         '<div class="xy-nav"><a data-go="site">首页</a> | 字样表增补页 | 在线试打 | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a> | <a data-go="site_liuyan">留言板</a></div>'+
         '<div class="xy-body">'+
@@ -3220,7 +3682,7 @@ var IE = (function(){
         '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
-    site_kanwu: { name:'说明书勘误表', url:'http://www.xuxiyidai.cc/kanwu/', build:function(){
+    site_kanwu: { name:'说明书勘误表', need:needSite, url:'http://www.xuxiyidai.cc/kanwu/', build:function(){
       var rows = [
         ['第 5 页','请把光盘放入光躯。','请把光盘放入光驱。'],
         ['第 17 页','点击「我同意」，即为入座。','点击「我同意」，即为入席。'],
@@ -3238,7 +3700,7 @@ var IE = (function(){
         '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
-    site_wenti: { name:'常见问题', url:'http://www.xuxiyidai.cc/wenti/', build:function(){
+    site_wenti: { name:'常见问题', need:needSite, url:'http://www.xuxiyidai.cc/wenti/', build:function(){
       return '<div class="xy"><div class="xy-top">常见问题</div><div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | <a data-go="site_kanwu">说明书勘误表</a> | 常见问题 | <a data-go="site_liuyan">留言板</a></div>'+
         '<div class="xy-body">'+
         '<p><b>问：在哪里可以下载本字库？</b><br>答：本站不提供下载。您的机器里也许已经有了。字体列表按名称排列，本字库多在最后几行，请您往下拖动，找一找。</p>'+
@@ -3252,14 +3714,14 @@ var IE = (function(){
         '</div><div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
-    site_liuyan: { name:'留言板', url:'http://www.xuxiyidai.cc/liuyan/', build:function(){
+    site_liuyan: { name:'留言板', need:needSite, url:'http://www.xuxiyidai.cc/liuyan/', build:function(){
       return '<div class="xy"><div class="xy-top">留言板</div><div class="xy-nav"><a data-go="site">首页</a> | <a data-go="site_zengbu">字样表增补页</a> | <a data-go="site_kanwu">说明书勘误表</a> | <a data-go="site_wenti">常见问题</a> | 留言板</div>'+
         '<div class="xy-body"><p>留言板正在整理，旧的留言暂时不能查看。</p><p>您可以先写下来，我们一并整理。</p>'+
         '<p style="color:#666">留言只留在您自己的浏览器里，不上传，写的是什么也不保存。请您不要写下自己的姓名、电话和住址。</p></div>'+
         '<div class="xy-foot">最后更新：2004-10-12　（本页文字按实站复刻）</div></div>';
     }},
 
-    site_houtai: { name:'虚席仿宋　后台管理', url:'http://www.xuxiyidai.cc/houtai/', build:function(){
+    site_houtai: { name:'虚席仿宋　后台管理', need:needSite, url:'http://www.xuxiyidai.cc/houtai/', build:function(){
       return '<div class="xy"><div class="xy-top">虚席仿宋　后台管理</div><div class="xy-body">'+
         '<div class="xy-login"><h3>虚席仿宋　后台管理</h3>'+
         '<div class="row"><span>口令：</span><input type="password" readonly value=""></div>'+
@@ -3815,7 +4277,7 @@ var Story = (function(){
   var S = {
     stage:'boot', date:'2004-10-11', wd:'星期一', hh:20, mm:36,
     flags:{ xuxiInstalled:true }, st:{ yuqian:'online', ahua:'online', laok:'online', lunwenge:'online', fangdong:'away', ajie:'online', biao:'online' },
-    ledger:[], imeLog:[], saveRec:[], seats:[],
+    ledger:[], imeLog:[], saveRec:[], seats:[], seen:{},
     doc:{ name:'校对稿.doc', size:'96 KB', chars:0, hidden:0, hidden2:0 },
     endingsSeen:{}
   };
@@ -3854,6 +4316,8 @@ var Story = (function(){
     if(c){ c.textContent = clockText(); c.title = dateText(); }
   }
   function stage(s){ S.stage = s; paint(); }
+  /* IE 打开过哪一页：用来给 AI 做渐进提示词 / 页面解锁 */
+  function onPage(key){ if(!S.seen) S.seen = {}; S.seen[key] = true; }
   function st(k, v){ if(v === undefined) return S.st[k] || 'online'; S.st[k] = v; if(typeof Chat !== 'undefined') Chat.sync(); }
   function statusOf(k){ return S.st[k] || 'online'; }
   function paint(){
@@ -4090,27 +4554,55 @@ var Story = (function(){
     if(waiting('fontDel')) fire('fontDel');
   }
 
-  /* ---------------- 在线：本地兜底回答 ---------------- */
+  /* ---------------- 在线：本地兜底回答 ----------------
+     和联网那条路一样遵守「剧情进度渐进注入」：没到那一步的线索，本地脚本也不提前说漏。 */
   function claudeReply(text){
     var t = String(text || '');
+    var joined = !!(typeof Chat !== 'undefined' && Chat.joined && Chat.joined());
+    var st = S.stage;
+    var knowsName = !!(S.flags.knowsName || S.flags.sawSearch);
+    var seen = S.seen || {};
+    var late = (st === 'ep5' || st === 'ep6' || st === 'end');
+    var morning = (st === 'ep4' || st === 'ep5' || st === 'ep6' || st === 'end');
     if(/群号|加群|QQ群|找群|搜.{0,6}群|兼职.{0,4}群|群里/.test(t)){
-      if(typeof Chat!=='undefined' && Chat.joined && Chat.joined()){
+      if(joined)
         return { text:'群号 7135206，兼职打字排版交流群，187 人。\n你已经在里面了。', tools:[{ n:'查看 QQ', a:'兼职打字排版交流群', r:'187 人' }] };
-      }
-      return { text:'搜到了。宁州论坛兼职版有两条：\n· 【兼职】招打字排版，一页五块，日结（tid=19862，楼主 打字社老K）——正文写着：加 QQ 群 7135206（兼职打字排版交流群，186 人）。\n· 谁有兼职打字排版的QQ群？（tiezi.html）6 楼 打字社老K：「兼职打字排版交流群，有活大家分。」\n\n群号 7135206。\nQQ 主面板右上角「查找」→ 查找群 → 输入 7135206。',
-        think:['1. 宁州论坛 · 求职招聘。', '2. 帖子里群号写着「登录后可见」，快照里是全文。'],
-        tools:[ { n:'搜索论坛', a:'【兼职】招打字排版', r:'1 帖 · tid=19862 · 打字社老K' }, { n:'读取帖子', a:'tid=19862', r:'群号 7135206 · 186 人' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206' } ] };
+      if(S.flags.knowsGroup || (st === 'ep1' && (S.hh * 60 + S.mm) >= 22 * 60 + 45))
+        return { text:'宁州论坛兼职版有帖「【兼职】招打字排版，一页五块，日结」（tid=19862，楼主 打字社老K），正文写着群号 7135206（兼职打字排版交流群，186 人）。\n另一帖「谁有兼职打字排版的QQ群？」6 楼也是 打字社老K：「兼职打字排版交流群，有活大家分。」\n群号 7135206。', tools:[ { n:'搜索论坛', a:'兼职打字排版群', r:'2 帖' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206 · 186 人' } ] };
+      return { text:'QQ 里现在还没有群。\n宁州论坛的求职招聘 · 兼职信息版里有帖子，你可以自己翻一翻。', tools:[{ n:'查看 QQ', a:'腾讯QQ', r:'0 个群' }] };
     }
-    if(S.stage === 'ep3' && /字体|虚席|删/.test(t))
+    if(/榆钱儿/.test(t) && !knowsName){
+      if(S.flags.accepted || S.doc.received)
+        return { text:'榆钱儿在群里找你排稿：一页五块，五百，天亮前交；定金一百已经到卡里了。', tools:[{ n:'查看聊天窗口', a:'榆钱儿', r:'3 条' }] };
+      return { text:'榆钱儿？QQ 好友里还没有这个人。', tools:[{ n:'查看 QQ', a:'腾讯QQ', r:'好友列表' }] };
+    }
+    if(/阿华|ahua|标点/.test(t)){
+      if(morning)
+        return { text:'阿华昨晚发的 7 条，一个标点都没有。\n今早那 4 条，条条有标点，还改口叫「您」。\n我还没发消息他就回了——这不是阿华。', tools:[{ n:'比对聊天记录', a:'快手阿华', r:'昨晚 7 条 / 今早 4 条' }] };
+      if(/阿华/.test(t))
+        return { text:'快手阿华我只在群里见过广告。\n别的事情还没看出来。', tools:[{ n:'查看 QQ', a:'兼职打字排版交流群', r:'1 条' }] };
+    }
+    if(/字体|虚席|删/.test(t) && (st === 'ep3' || morning || late))
       return { text:'控制面板的字体列表里有一个「虚席仿宋」。\n删它之前，先看看它弹什么。', tools:[{ n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋' }] };
-    if(/阿华|ahua|标点/.test(t))
-      return { text:'阿华昨晚发的 7 条，一个标点都没有。\n今早那 4 条，条条有标点，还改口叫「您」。\n我还没发消息他就回了——这不是阿华。', tools:[{ n:'比对聊天记录', a:'快手阿华', r:'昨晚 7 条 / 今早 4 条' }] };
-    if(/榆钱儿|单晓榆|老K|名单/.test(t))
-      return { text:'名单在老K 6 月 21 日那一帖里，tid=13102。\n单晓榆、纪雯、任川、顾葵、薛凯、陆庚。\n剩下的，你自己去翻。', tools:[{ n:'查看论坛帖子', a:'tid=13102', r:'6 行名单' }] };
-    if(/198\.51|网吧|网络|断了/.test(t))
-      return { text:'198.51.100.26 是城西的满座网吧。\n那家八月就关门了，电话线都掐了。\n可它还在通。', tools:[{ n:'查询 IP', a:'198.51.100.26', r:'城西 · 满座网吧' }] };
-    if(/稿子|字符|字数|空白|看不见/.test(t))
-      return { text:'稿子本身没多字。多出来的是「看不见的字符」——208 个，13 × 16 个格。\n你要是把它们清掉，稿子看起来就干净了。', tools:[{ n:'查看 Word 窗口', a:'校对稿.doc', r:'字符数 ' + (S.doc.chars || 0) }] };
+    if(/单晓榆|老K|寻人|名单/.test(t)){
+      if(S.flags.sawT13102 || seen.t13102 || late)
+        return { text:'名单在老K 6 月 21 日那一帖里，tid=13102。\n单晓榆、纪雯、任川、顾葵、薛凯、陆庚。\n剩下的，你自己去翻。', tools:[{ n:'查看论坛帖子', a:'tid=13102', r:'6 行名单' }] };
+      if(knowsName)
+        return { text:'校对稿的保存记录里有个名字：单晓榆。\n论坛上有一帖「寻人：单晓榆」，8 月 15 日发的，3 楼江城小王说「城西网吧见过」。', tools:[{ n:'查看保存记录', a:'校对稿.doc', r:'4 条' }] };
+      if(S.doc.received)
+        return { text:'稿子的保存记录我还没展开看，先把排版做了。', tools:[{ n:'查看 Word', a:'校对稿.doc', r:'208 字' }] };
+      return { text:'这个名字我这边还查不到。\n眼前先把今晚的活做了。', tools:[{ n:'查看屏幕', a:'当前窗口', r:'正常' }] };
+    }
+    if(/198\.51|网吧|网络|断了|满座/.test(t)){
+      if(S.flags.netOn || st === 'ep2' || morning || late)
+        return { text:'198.51.100.26 是城西的满座网吧。\n那家八月就关门了，电话线都掐了。\n可它还在通。', tools:[{ n:'查询 IP', a:'198.51.100.26', r:'城西 · 满座网吧' }] };
+      return { text:'网络连接现在看着正常。\n有异常的连接我会告诉你。', tools:[{ n:'查看网络连接', a:'本地连接', r:'正常' }] };
+    }
+    if(/稿子|字符|字数|空白|看不见/.test(t)){
+      if(S.doc.received)
+        return { text:'稿子本身没多字。多出来的是「看不见的字符」——208 个，13 × 16 个格。\n你要是把它们清掉，稿子看起来就干净了。', tools:[{ n:'查看 Word 窗口', a:'校对稿.doc', r:'字符数 ' + (S.doc.chars || 0) }] };
+      return { text:'Word 里现在还没有稿子。\n等榆钱儿发来再说。', tools:[{ n:'查看 Word 窗口', a:'Microsoft Word', r:'空文档' }] };
+    }
     return { text:'这个先放一放。\n眼前的窗口，比我说的话要紧。', tools:[{ n:'查看屏幕', a:'当前窗口', r:'正常' }] };
   }
   function qqReply(k, txt){
@@ -4185,6 +4677,7 @@ var Story = (function(){
     await cl('我拿快照搜了一下 6 楼。\n\n兼职打字排版交流群　群号 7135206　186 人　群主：打字社老K\n\n去 QQ 主面板，点右上角的「查找」→ 查找群，把 7135206 输进去。', {
       btn:'知道了', think:['1. 帖子写着「登录后可见」，快照里是全文。', '2. 群号 7135206。', '3. 加不加，是他自己动手的事。'],
       tools:[ { n:'搜索论坛快照', a:'“兼职打字排版 QQ群”', r:'命中 1 帖 tiezi.html' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206 · 186 人' } ] });
+    flag('knowsGroup', true);
     if(!S.flags.groupJoined) await gate('groupJoined');
     mark('joinedGroup');
 
@@ -4341,6 +4834,7 @@ var Story = (function(){
       tools:[ { n:'比对路径', a:'4 条', r:'互不相同' } ] });
 
     /* IE 搜索：同学录 / 博客 / 寻人帖 / 内测帖 */
+    flag('knowsName', true);
     IE.open('search');
     await wait(200);
     await cl('搜到了。你自己看：\n\n· 寻人：单晓榆（8-15，江城小王）\n· 顾葵的博客　2004-10-2\n· 宁州二中 2001 届同学录\n· 虚席仿宋内测帖　6-14', {
@@ -4679,7 +5173,7 @@ var Story = (function(){
     protocolClicked:protocolClicked, protoTouched:protoTouched, onProtoOpen:onProtoOpen, onClaudeText:onClaudeText,
     seatBlankClicked:seatBlankClicked,
     tryCut:tryCut, onGroupSend:onGroupSend, onGroupJoined:onGroupJoined, onFontDelete:onFontDelete,
-    claudeReply:claudeReply, qqReply:qqReply, start:start,
+    claudeReply:claudeReply, qqReply:qqReply, start:start, onPage:onPage,
     reset:function(){ try{ localStorage.removeItem('bp2004.settings.v2'); }catch(e){} location.reload(); }
   };
 })();
