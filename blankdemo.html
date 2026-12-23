@@ -1009,6 +1009,21 @@ html.touch #imebar .osk-t:active{background:#d9e4f7}
 .qqf-foot .xpbtn{height:22px;padding:0 10px;font-size:11px}
 .qqf-st{font-size:10px;color:#6b7b91}
 
+/* ============================================================
+   AI 接入引导（开局弹窗 / Claude 窗口顶部的无 Key 提示）
+   ============================================================ */
+.aig{padding:6px 2px 0;font-size:12px;line-height:1.7}
+.aig-h{font:bold 14px "SimHei","黑体",sans-serif;color:#123a72;margin-bottom:4px;letter-spacing:1px}
+.aig-p{font-size:11.5px;color:#3a3a3a;margin-bottom:8px}
+.aig-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.aig-row label{width:64px;flex:0 0 64px;color:#555;font-size:11.5px}
+.aig-row input{flex:1;height:22px;border:1px solid #7f9db9;background:#fff;padding:0 5px;font:12px "SimSun","宋体",serif;color:#111;outline:none}
+.aig-row input:focus{border-color:#3a6ea5}
+.aig-tip{font-size:10.5px;color:#777;margin-top:6px;line-height:1.6}
+.cl-nokey{display:block;margin:0 14px 4px;padding:4px 8px;border:1px dashed #c9a06a;background:#fdf6ec;color:#8a5a1e;font-size:11px;cursor:pointer;border-radius:3px}
+.cl-nokey:hover{background:#fbefd9}
+.cl-nokey b{font-weight:normal;color:#b0451e}
+
 </style>
 <!-- 单文件构建：样式与脚本已全部内联，断网可用，零外部请求。 -->
 </head>
@@ -1214,16 +1229,26 @@ var Sound = (function(){
 var Settings = (function(){
   var KEY='bp2004.settings.v2';
   var def = {
-    apiBase:'', apiKey:'', apiModel:'',
-    aiQQ:false,            // QQ 好友 AI 拟真回复
+    apiBase:'https://api.deepseek.com/v1', apiKey:'', apiModel:'deepseek-chat',
+    aiQQ:true,             // QQ 好友 AI 拟真回复（默认开，没 key 自动走本地台词）
     fx:true, sound:true, imeBar:true, loud:true,
     rotAuto:true,          // 竖屏时自动把画面转成横屏舞台
-    seenTips:false
+    seenTips:false, aiGuideSeen:false, _v:3
   };
   var cur = Object.assign({}, def);
   try{
     var raw = localStorage.getItem(KEY);
-    if(raw) cur = Object.assign(cur, JSON.parse(raw)||{});
+    if(raw){
+      cur = Object.assign(cur, JSON.parse(raw)||{});
+      if(cur._v !== 3){
+        /* 旧版默认是空接口 / 关着 AI：迁移到「默认有 AI 支持」 */
+        if(!cur.apiKey && !cur.apiBase && !cur.apiModel){
+          cur.apiBase = def.apiBase; cur.apiModel = def.apiModel;
+        }
+        if(cur.aiQQ === undefined || cur.aiQQ === false) cur.aiQQ = true;
+        cur._v = 3;
+      }
+    }
   }catch(e){}
   function save(){
     try{ localStorage.setItem(KEY, JSON.stringify(cur)); }catch(e){}
@@ -1392,6 +1417,7 @@ var AI = (function(){
       temperature: opts.temperature==null?0.6:opts.temperature
     };
     if(opts.maxTokens) body.max_tokens = opts.maxTokens;
+    if(opts.tools && opts.tools.length){ body.tools = opts.tools; body.tool_choice = opts.tool_choice || 'auto'; }
     return fetch(endpoint(), {
       method:'POST',
       headers:{
@@ -1409,15 +1435,17 @@ var AI = (function(){
       return r.json();
     }).then(function(j){
       clearTimeout(timer);
-      var text = '';
+      var text = '', tcalls = [], reasoning = '';
       if(j && j.choices && j.choices[0]){
         var c = j.choices[0];
         text = (c.message && c.message.content) || c.text || '';
+        reasoning = (c.message && (c.message.reasoning_content || c.message.reasoning)) || '';
+        tcalls = (c.message && Array.isArray(c.message.tool_calls)) ? c.message.tool_calls : [];
       }
       if(typeof text !== 'string') text = String(text||'');
       text = text.trim();
-      if(!text) throw new Error('empty');
-      return { text:text, raw:j };
+      if(!text && !tcalls.length) throw new Error('empty');
+      return { text:text, toolCalls:tcalls, reasoning:reasoning, message:(j&&j.choices&&j.choices[0]&&j.choices[0].message)||null, raw:j };
     }).catch(function(e){
       clearTimeout(timer);
       throw e;
@@ -2074,7 +2102,8 @@ var ClaudeApp = (function(){
             '<div class="cl-tools"><div class="cl-plus" data-plus>+</div><span class="sp"></span>'+
               '<div class="cl-model">Mythos　<span style="font-size:9px">▾</span></div>'+
               '<div class="cl-ring"></div><button class="cl-send" data-send>'+ico('send')+'</button></div>'+
-          '</div><div class="cl-foot">Claude 可能会出错，请核实重要信息。</div></div>'+
+          '</div><div class="cl-nokey" data-aikey>⚠ 还没有填 API Key：Claude 现在只会按本地脚本回复。<b>点这里接入 AI ›</b></div>'+
+          '<div class="cl-foot">Claude 可能会出错，请核实重要信息。</div></div>'+
         '</div></div>',
       onMount:function(w){
         win = w;
@@ -2091,7 +2120,11 @@ var ClaudeApp = (function(){
             else { balloon('工具','查看窗口 · 查看桌面<br>（都在这条对话里。）'); }
           });
         });
+        w.bodyEl.querySelector('[data-aikey]').addEventListener('click', function(){
+          if(typeof SettingsApp !== 'undefined' && SettingsApp.aiGuide) SettingsApp.aiGuide(true);
+        });
         IME.setEditable(ta);
+        syncAI();
       },
       onClose:function(){ win = null; }
     });
@@ -2099,6 +2132,13 @@ var ClaudeApp = (function(){
   }
 
   function el(){ return win && WM.has(win.id) ? win.bodyEl.querySelector('.cl-log') : null; }
+  /* 没填 API Key 时，Claude 窗口顶部挂一条明显的引导 */
+  function syncAI(){
+    if(!win || !WM.has(win.id)) return;
+    var n = win.bodyEl.querySelector('[data-aikey]'); if(!n) return;
+    var on = (typeof AI !== 'undefined' && AI.enabled && AI.enabled());
+    n.style.display = on ? 'none' : '';
+  }
   function scrollDown(){ var b = el(); if(b) b.scrollTop = b.scrollHeight; }
   function isOpen(){ return !!(win && WM.has(win.id)); }
 
@@ -2261,6 +2301,8 @@ var ClaudeApp = (function(){
     if(!isOpen()) open();
     var ta = win.bodyEl.querySelector('textarea'); if(ta) ta.value = '';
     addMsg('me', text); Sound.click();
+    /* 「不要再关闭这个窗口」：交给剧情处理（Claude 警告后不再关窗） */
+    if(typeof Story !== 'undefined' && Story.onClaudeText && Story.onClaudeText(text)) return;
     busy = true; abort = false; setBusy(true);
     var t0 = Date.now();
     if(!(AI && AI.enabled && AI.enabled())){ local(text, t0); return; }
@@ -2277,56 +2319,184 @@ var ClaudeApp = (function(){
       ty.push(plan.text); ty.end();
     });
   }
+  /* ---------------- 联网：带工具调用 ----------------
+     第一轮带 tools 调接口；模型要开窗/翻页/展示工具结果就真的去做，并把结果交回；
+     第二轮拿正文（能流式就流式）。接口不支持 tools 或失败 → 退回普通流式 → 再失败才用本地脚本。 */
+  function historyFor(m){
+    var messages = [{ role:'system', content:systemPrompt() }];
+    Array.prototype.forEach.call(win.bodyEl.querySelectorAll('.cl-msg'), function(x){
+      if(x === m) return;
+      var body = x.querySelector('.body'); if(!body || !body.textContent) return;
+      messages.push({ role: x.querySelector('.q') ? 'user' : 'assistant', content: body.textContent });
+    });
+    return messages.slice(0,1).concat(messages.slice(-8));
+  }
+  var WIN_NAMES = { word:'Microsoft Word', notepad:'记事本', fonts:'字体', controlpanel:'控制面板', ie:'Internet Explorer', qq:'腾讯QQ', settings:'设置', docs:'我的文档', computer:'我的电脑' };
+  function runOpenWindow(id){
+    switch(id){
+      case 'word': Apps.word(); return true;
+      case 'notepad': Apps.notepad('ledger'); return true;
+      case 'fonts': Apps.fonts(); return true;
+      case 'controlpanel': Apps.controlPanel(); return true;
+      case 'ie': IE.open(); return true;
+      case 'qq': Chat.openMain(); return true;
+      case 'settings': SettingsApp.open(); return true;
+      case 'docs': Apps.miscDocs(); return true;
+      case 'computer': Apps.myComputer(); return true;
+    }
+    return false;
+  }
+  function resolvePage(args){
+    var key = String(args.page || '').trim();
+    if(key && IE.pages[key]) return key;
+    var u = String(args.url || key || '');
+    if(IE.pages[u]) return u;
+    var m = /tid=(\d+)/.exec(u);
+    if(m){ for(var k in IE.pages){ if(IE.pages[k].tid === m[1]) return k; } }
+    if(/tiezi/i.test(u)) return 't_tiezi';
+    if(/xuxiyidai/i.test(u)) return 'site';
+    if(/nzlife/i.test(u)) return 'home';
+    return null;
+  }
+  function inspectInfo(){
+    var wins = (typeof WM !== 'undefined') ? WM.list().filter(function(w){ return !w.top && w.id !== 'claude'; }).map(function(w){ return w.id; }) : [];
+    return {
+      time: (typeof Story !== 'undefined' && Story.dateText) ? (Story.dateText() + ' ' + Story.clockText()) : '',
+      stage: (typeof Story !== 'undefined') ? Story.S.stage : '',
+      windows: wins,
+      joinedGroup: (typeof Chat !== 'undefined' && Chat.joined) ? !!Chat.joined() : false,
+      wordHasDoc: !!(typeof Story !== 'undefined' && Story.S.doc && Story.S.doc.received)
+    };
+  }
+  function execTool(name, args){
+    args = args || {};
+    try{
+      if(name === 'open_window'){
+        var id = String(args.id || '').trim().toLowerCase();
+        if(runOpenWindow(id)) return { ok:true, summary:'已打开 ' + (WIN_NAMES[id] || id), rows:[{ n:'打开窗口', a:args.title || WIN_NAMES[id] || id, r:'已打开' }] };
+        return { ok:false, summary:'没有这个窗口：' + id, rows:[{ n:'打开窗口', a:id, r:'没有这个窗口' }] };
+      }
+      if(name === 'open_web'){
+        var key = resolvePage(args);
+        if(key && IE.pages[key]){
+          IE.open(key);
+          return { ok:true, summary:'已打开「' + IE.pages[key].name + '」', rows:[{ n:'打开网页', a:IE.pages[key].name, r:String(IE.pages[key].url || '').replace(/^https?:\/\//,'') }] };
+        }
+        return { ok:false, summary:'没有这个页面', rows:[{ n:'打开网页', a:String(args.url || args.page || ''), r:'找不到该页' }] };
+      }
+      if(name === 'show_tools'){
+        var items = Array.isArray(args.items) ? args.items : [];
+        var rows = items.slice(0, 6).map(function(it){ return { n:String(it.name || it.n || '查看'), a:String(it.arg || it.a || ''), r:String(it.result || it.r || '') }; });
+        return { ok:true, summary:'展示了 ' + rows.length + ' 项工具结果', rows: rows.length ? rows : [{ n:'查看', a:'', r:'正常' }] };
+      }
+      if(name === 'inspect'){
+        var info = inspectInfo();
+        return { ok:true, summary:JSON.stringify(info), rows:[{ n:'查看桌面', a:'窗口 · 时间 · 进度', r:(info.windows.length || 0) + ' 个窗口' }] };
+      }
+      return { ok:false, summary:'未知工具：' + name, rows:[{ n:String(name || 'tool'), a:'', r:'未知工具' }] };
+    }catch(e){
+      return { ok:false, summary:'工具出错', rows:[{ n:String(name || 'tool'), a:'', r:'出错' }] };
+    }
+  }
+  var AI_TOOLS = [
+    { type:'function', function:{
+        name:'open_window',
+        description:'打开陈实电脑桌面上的一个窗口。id 可选：word（Word）、notepad（记事本）、fonts（字体文件夹）、controlpanel（控制面板）、ie（IE 浏览器）、qq（腾讯QQ）、settings（设置）、docs（我的文档）、computer（我的电脑）',
+        parameters:{ type:'object', properties:{ id:{ type:'string', enum:['word','notepad','fonts','controlpanel','ie','qq','settings','docs','computer'] }, title:{ type:'string', description:'给陈实看的窗口名（可选，如「Word」「字体」）' } }, required:['id'] } } },
+    { type:'function', function:{
+        name:'open_web',
+        description:'在游戏里的 IE 浏览器中打开一页。page 可选：home（宁州论坛首页）、t19862（【兼职】招打字排版，一页五块，日结）、t_tiezi（谁有兼职打字排版的QQ群？）、t13102（虚席仿宋内测帖）、t17306（寻人：单晓榆）、search、blog（顾葵的博客）、classmates（同学录）、site（xuxiyidai.cc 首页）、site_zengbu、site_kanwu、site_wenti、site_liuyan、site_houtai。也可以给 url（含 tid=数字 或域名）。',
+        parameters:{ type:'object', properties:{ page:{ type:'string' }, url:{ type:'string' } } } } },
+    { type:'function', function:{
+        name:'show_tools',
+        description:'在对话里展示「已调用工具」的结果卡片，告诉陈实你替他查看了什么（每次 1~4 项）。',
+        parameters:{ type:'object', properties:{ items:{ type:'array', items:{ type:'object', properties:{ name:{ type:'string', description:'工具名，如 查看 Word 窗口 / 搜索论坛 / 读取帖子' }, arg:{ type:'string', description:'对象或位置' }, result:{ type:'string', description:'看到的结果' } }, required:['name'] } } }, required:['items'] } } },
+    { type:'function', function:{
+        name:'inspect',
+        description:'查看当前桌面状态：已打开窗口、游戏内时间、QQ 是否已加群、Word 里是否已收到校对稿',
+        parameters:{ type:'object', properties:{} } } }
+  ];
+
   function online(text, t0){
-    var tools = guessTools(text);
     var m = addMsg('claude', '', { secs:1, think:['（这个回答走联网那条路，本地的脚本只当兜底。）'] });
     busy = true;
-    runTools(m, tools, function(){
-      var messages = [{ role:'system', content:systemPrompt() }];
-      Array.prototype.forEach.call(win.bodyEl.querySelectorAll('.cl-msg'), function(x){
-        var body = x.querySelector('.body'); if(!body || !body.textContent) return;
-        messages.push({ role: x.querySelector('.q') ? 'user' : 'assistant', content: body.textContent });
-      });
-      messages = messages.slice(0,1).concat(messages.slice(-8));
-      var done = function(){ busy = false; setBusy(false); finishMsg(m, null, t0); };
-      var fail = function(){
-        if(abort){ abort = false; busy = false; setBusy(false); return; }
-        var p = (typeof Story.claudeReply === 'function') ? Story.claudeReply(text) : null;
-        if(!p) p = { text:'这个先放一放。看眼前的窗口。' };
-        if(typeof p === 'string') p = { text:p };
-        var ty = Typer(m.querySelector('.body'), done);
-        ty.push('（网络没有接通，先用本地的判断。）\n' + p.text); ty.end();
-      };
-      if(!AI.chatStream){ AI.chat({ messages:messages, maxTokens:420, temperature:0.5, timeout:18000 }).then(function(r){
-          if(abort){ abort=false; busy=false; setBusy(false); return; }
+    var base = historyFor(m);
+    var done = function(){ busy = false; setBusy(false); finishMsg(m, null, t0); };
+    var failLocal = function(){
+      if(abort){ abort = false; busy = false; setBusy(false); return; }
+      var p = (typeof Story.claudeReply === 'function') ? Story.claudeReply(text) : null;
+      if(!p) p = { text:'这个先放一放。看眼前的窗口。' };
+      if(typeof p === 'string') p = { text:p };
+      var ty = Typer(m.querySelector('.body'), done);
+      ty.push('（网络没有接通，先用本地的判断。）\n' + p.text); ty.end();
+    };
+    var streamFinal = function(messages, onFail){
+      if(!AI.chatStream){
+        AI.chat({ messages:messages, maxTokens:420, temperature:0.5, timeout:22000 }).then(function(r){
+          if(abort){ abort = false; busy = false; setBusy(false); return; }
           var ty = Typer(m.querySelector('.body'), done); ty.push(clean(r.text)); ty.end();
-        }).catch(fail); return; }
+        }).catch(function(){ (onFail || failLocal)(); });
+        return;
+      }
+      var started = false;
       var ty = Typer(m.querySelector('.body'), function(){ if(!abort) done(); });
-      AI.chatStream({ messages:messages, maxTokens:420, temperature:0.5, timeout:22000 }, function(d){ if(!abort) ty.push(d); })
-        .then(function(){ if(abort){ abort=false; busy=false; setBusy(false); return; } ty.end(); })
-        .catch(fail);
+      AI.chatStream({ messages:messages, maxTokens:420, temperature:0.5, timeout:24000 }, function(d){ started = true; if(!abort) ty.push(d); })
+        .then(function(r){ if(abort){ abort = false; busy = false; setBusy(false); return; } if(!started && r && r.text) ty.push(r.text); ty.end(); })
+        .catch(function(){ if(started){ done(); } else { (onFail || failLocal)(); } });
+    };
+    /* 第一轮：带工具，让模型自己决定要不要开窗 / 翻页 / 展示工具结果 */
+    AI.chat({ messages:base, tools:AI_TOOLS, tool_choice:'auto', maxTokens:420, temperature:0.5, timeout:24000 }).then(function(r){
+      if(abort){ abort = false; busy = false; setBusy(false); return; }
+      var calls = r.toolCalls || [];
+      if(!calls.length){
+        var ty = Typer(m.querySelector('.body'), done); ty.push(clean(r.text)); ty.end();
+        return;
+      }
+      var rows = [], results = [];
+      calls.forEach(function(tc){
+        var nm = (tc.function && tc.function.name) || 'tool';
+        var args = {};
+        try{ args = JSON.parse((tc.function && tc.function.arguments) || '{}'); }catch(e){}
+        var out = execTool(nm, args);
+        rows = rows.concat(out.rows || [{ n:nm, a:'', r:'完成' }]);
+        results.push({ ok: out.ok !== false, result: out.summary || '' });
+      });
+      runTools(m, rows, function(){
+        if(abort || !m.isConnected){ busy = false; setBusy(false); return; }
+        var msgs = base.slice();
+        msgs.push({ role:'assistant', content:'', tool_calls:calls });
+        calls.forEach(function(tc, i){
+          var nm = (tc.function && tc.function.name) || 'tool';
+          msgs.push({ role:'tool', tool_call_id: tc.id || ('call_' + i), name:nm, content:JSON.stringify(results[i] || { ok:true }) });
+        });
+        streamFinal(msgs, function(){
+          if(r.text){ var ty2 = Typer(m.querySelector('.body'), done); ty2.push(clean(r.text)); ty2.end(); }
+          else failLocal();
+        });
+      });
+    }).catch(function(){
+      /* 接口不支持 tools 或临时失败：退回不带工具的普通流式对话 */
+      streamFinal(base, failLocal);
     });
   }
   function clean(t){
     t = String(t||'').trim().replace(/```[\s\S]*?```/g,'').trim().replace(/^(Claude|克劳德)[:：]\s*/,'');
     return t.slice(0, 900);
   }
-  function guessTools(text){
-    var t = String(text||'');
-    if(/稿|字数|字符|校对/.test(t)) return [{n:'查看 Word 窗口', a:'校对稿.doc', r:'1 个文档'},{n:'统计字符', a:'正文', r:'看状态栏'}];
-    if(/群号|找群|加群|QQ群/.test(t)) return [{n:'搜索论坛快照', a:'兼职打字排版 QQ群', r:'tiezi.html'},{n:'读取快照 6#', a:'打字社老K', r:'群号 7135206'}];
-    if(/阿华|ahua|QQ|群/.test(t)) return [{n:'查看聊天窗口', a:'腾讯QQ', r:'最近会话'}];
-    if(/字体|虚席|ttf/.test(t)) return [{n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋'}];
-    if(/后台|网络|198\.51|网吧/.test(t)) return [{n:'查看网络连接', a:'本地连接', r:'已连接'}];
-    return [{n:'查看屏幕', a:'当前窗口', r:'正常'}];
-  }
   function systemPrompt(){
+    var state = '';
+    try{
+      state = '\n当前：' + Story.dateText() + ' ' + Story.clockText() + '；QQ ' + (Chat.joined() ? '已加入「兼职打字排版交流群」' : '还没有加群') +
+        '；Word 里' + (Story.S.doc.received ? '有《校对稿.doc》' : '还没有稿子') + '；桌面窗口：' + inspectInfo().windows.join('、') + '。';
+    }catch(e){}
     return '你是 2004 年 10 月宁州一个叫陈实的年轻人的桌面 AI 助手 Claude（界面里显示为 Mythos）。\n'+
-      '现在是 2004 年 10 月 11 日深夜，他在为一笔排版的活赶稿。你说话短、克制、只陈述看到的事实，不超出现有线索；不提「游戏」「玩家」「Demo」。';
+      '现在是 2004 年 10 月 11 日深夜，他在为一笔排版的活赶稿。你说话短、克制、只陈述看到的事实，不超出现有线索；不提「游戏」「玩家」「Demo」。\n'+
+      '你可以调用工具：open_window 开窗口、open_web 在 IE 里打开游戏内网页、show_tools 在对话里展示「已调用工具」结果卡片、inspect 查看桌面状态。该开窗就开窗，别只嘴上说。\n'+
+      '线索：宁州论坛兼职版有一帖「【兼职】招打字排版，一页五块，日结」（tid=19862，楼主 打字社老K），正文写了 QQ 群 7135206（兼职打字排版交流群，186 人）。问到找活、加群、群号时，把群号 7135206 和这条帖子说出来。' + state;
   }
 
   return {
-    open:open, msg:msg, notice:notice, send:send, isOpen:isOpen, addMsg:addMsg,
+    open:open, msg:msg, notice:notice, send:send, isOpen:isOpen, addMsg:addMsg, syncAI:syncAI, execTool:execTool, AI_TOOLS:AI_TOOLS,
     clear:function(){ var b = el(); if(b) b.innerHTML = ''; },
     el:el
   };
@@ -2363,7 +2533,7 @@ var Chat = (function(){
   var state = {
     yuqian:{ name:'榆钱儿', sign:'榆钱儿也是饭', st:'online', log:[], win:null, shown:false },
     ahua:{ name:'快手阿华', sign:'打字排版 又快又好', st:'online', log:[], win:null, shown:false },
-    laok:{ name:'打字社老K', sign:'宁州文印打字社', st:'online', log:[], win:null },
+    laok:{ name:'打字社老K', sign:'宁州文印打字社', st:'online', log:[], win:null, shown:false },
     lunwenge:{ name:'论文哥', sign:'论文查重 改格式', st:'online', log:[], win:null },
     fangdong:{ name:'房东', sign:'房租每月 1 号交', st:'away', log:[], win:null },
     ajie:{ name:'阿杰', sign:'常在网吧通宵', st:'online', log:[], win:null },
@@ -2375,7 +2545,7 @@ var Chat = (function(){
   var HL_WORDS = ['五百','一页','定金','两百','稿子','排版','校对稿','零点','天亮前','生日','位子','阿华','小榆','没事'];
 
   /* 事件驱动露出的两个号（群里的显示名 → 会话键） */
-  var LATE_NAMES = { '榆钱儿':'yuqian', '快手阿华':'ahua' };
+  var LATE_NAMES = { '榆钱儿':'yuqian', '快手阿华':'ahua', '打字社老K':'laok' };
   function shown(k){ return !!(state[k] && state[k].shown !== false); }
   function refresh(){
     if(WM.has('qq')) paintList(WM.get('qq'));
@@ -2661,6 +2831,8 @@ var Chat = (function(){
     c.members = 187; c.online = 9;
     c.list = c.list || ['打字社老K','夜猫子','寂寞de鱼'];   /* 榆钱儿 / 快手阿华 等首次发消息再进列表 */
     if(c.list.indexOf('一指禅') < 0) c.list.push('一指禅');
+    /* 加群之后：群主「打字社老K」的号才出现在最近联系人里（像榆钱儿/阿华一样，之前不挂好友） */
+    reveal('laok');
     c.log.push({ who:'sys', text:'你已加入群「兼职打字排版交流群」（187 人）。', grey:false });
     if(WM.has('qq')) paintList(WM.get('qq'));
     openGroup();
@@ -2801,7 +2973,7 @@ var Chat = (function(){
   return {
     state:state, STATUS:STATUS, recv:recv, closeChat:closeChat,
     openMain:openMain, openChat:openChat, openGroup:openGroup, openFind:openFind, joined:function(){ return !!state.group.joined; },
-    say:say, me:me, system:system, clearLog:clearLog, sync:sync, addMember:addMember,
+    say:say, me:me, system:system, clearLog:clearLog, sync:sync, addMember:addMember, reveal:reveal, revealName:revealName, shown:shown,
     setStatus:function(k, st){ if(state[k]){ state[k].st = st; if(WM.has('qq')) paintList(WM.get('qq')); var w=state[k].win; if(w&&WM.has(w.id)) paintLog(w,k); } },
     statusLabel:statusLabel, canReply:canReply, live:live
   };
@@ -2934,8 +3106,8 @@ var IE = (function(){
     }},
 
     t19862: { name:'【兼职】招打字排版，一页五块，日结', tid:'19862', url:'http://bbs.nzlife.net/viewthread.php?tid=19862', build:function(){
-      return fx(post({u:'幸福大街', r:'论坛游民', uid:22014, posts:64, reg:'2003-11-2', n:'楼主', t:'【兼职】招打字排版，一页五块，日结',
-        b:'有一批稿子要排，一页五块，会打字的都能做。<br>要接的站短我。<br><span class="fxq">（本帖正文未在画面中完整出现，此处只录标题）</span>'})+
+      return fx(post({u:'打字社老K', r:'中级会员', uid:9411, posts:128, reg:'2003-5-20', n:'楼主', t:'【兼职】招打字排版，一页五块，日结',
+        b:'有一批稿子要排，一页五块，会打字的都能做。<br>要接的加 QQ 群：<b>7135206</b>（兼职打字排版交流群），进群说一声。<br><span class="fxq">（本帖正文未在画面中完整出现；群号按剧情中同一群补写。）</span>'})+
         '<div class="fxq">共 31 个回复　查看 402 次</div>');
     }},
 
@@ -3035,7 +3207,7 @@ var IE = (function(){
         '<tr><td>授权方式</td><td>按席位授权，请您以全名办理，席位概不退还</td></tr>'+
         '<tr><td>零售价格</td><td>印在包装盒上，请您以包装盒为准</td></tr></table>'+
         '<p>最后更新：2004-10-12</p>'+
-        '</div><div class="xy-foot">联系电话：别　传真：写　电子邮箱：名　通信地址：字　邮政编码：——<br>本站为系列短片《空白占位》的虚构内容，不收集任何信息。'+
+        '</div><div class="xy-foot">联系电话：别　传真：写　电子邮箱：名　通信地址：字　邮政编码：——'+
         '　<a data-go="site_houtai" style="color:#9a9a8a">[工作人员入口]</a></div></div>';
     }},
 
@@ -3094,7 +3266,7 @@ var IE = (function(){
         '<div class="row" style="font-size:11px">口令提示：‌​​‌‍​​‌‍‌​​‌‍​​‍‌​‌‌‍​​‍‌​​‍​‌‍​​</div>'+
         '<div class="row"><button class="xpbtn" disabled>登录</button></div>'+
         '<div style="font-size:11px;color:#8a3b2e">非本站工作人员，请您不要登录。</div>'+
-        '</div></div><div class="xy-foot">本站为系列短片《空白占位》的虚构内容，不收集任何信息。<br>（本页为演示复刻；口令提示等页面细节未在原片中确认。）</div></div>';
+        '</div></div><div class="xy-foot">虚席仿宋　后台管理</div></div>';
     }}
   };
   var TIDS = Object.keys(PG).filter(function(k){ return PG[k].tid; });
@@ -3158,14 +3330,22 @@ var Apps = (function(){
   var DOC_ZI = 208, DOC_PG = 5;
   function wc(t){ return { ch: t.replace(/\s/g,'').length }; }
 
+  function received(){ return !!(typeof Story!=='undefined' && Story.S && Story.S.doc && Story.S.doc.received); }
+  function blankHtml(){
+    return '<div class="wrd-page"><div class="wrd-paper"></div></div>';
+  }
+  function bodyHtml(){
+    return '<div class="wrd-page"><div class="wrd-paper">'+BODY.split('\n').map(function(p){return p?'<p>'+esc(p)+'</p>':'';}).join('')+'</div></div>';
+  }
   function word(){
     if(WM.has('word')){ WM.focus('word'); return; }
+    var has = received();
     WM.create({
-      id:'word', title:'微软 Word - 校对稿.doc', ico:'word', w:470, h:400, x:120, y:70,
+      id:'word', title:'微软 Word - '+(has ? '校对稿.doc' : '文档1'), ico:'word', w:470, h:400, x:120, y:70,
       body:'<div class="wrd">'+
         '<div class="wrd-bar"><b>文件(F)</b><b>编辑(E)</b><b>视图(V)</b><b>插入(I)</b><b>格式(O)</b><b>工具(T)</b><b>表格(A)</b><b>窗口(W)</b><b>帮助(H)</b></div>'+
         '<div class="wrd-tb">'+['新建','打开','保存','打印','打印预览','拼写','字数统计'].map(function(s){return '<span data-tb="'+s+'">'+s+'</span>';}).join('')+'</div>'+
-        '<div class="wrd-page"><div class="wrd-paper">'+BODY.split('\n').map(function(p){return p?'<p>'+esc(p)+'</p>':'';}).join('')+'</div></div>'+
+        (has ? bodyHtml() : blankHtml())+
         '<div class="wrd-st"><span>页 1</span><span>1/1</span><span>行 1</span><span>列 1</span><span class="wrd-cnt"></span><span class="wrd-hid"></span></div>'+
       '</div>',
       onMount:function(w){
@@ -3174,6 +3354,10 @@ var Apps = (function(){
           var t = ev.target.closest('[data-tb]');
           if(!t) return;
           Sound.click();
+          if(!received()){
+            if(t.dataset.tb==='字数统计') return balloon('Word','（空白文档，字数 0。）');
+            return balloon('Word','（还没打开任何稿子。）');
+          }
           if(t.dataset.tb==='字数统计') return statsDlg();
           if(t.dataset.tb==='保存') return balloon('Word','（稿子先不存。榆钱儿要的是排好的稿。）');
           balloon('Word', '（「'+t.dataset.tb+'」——这台机器上只有这一份稿。）');
@@ -3184,14 +3368,40 @@ var Apps = (function(){
   function paintWord(w){
     w = w || WM.get('word');
     if(!w) return;
+    var has = received();
+    var ttl = '微软 Word - ' + (has ? '校对稿.doc' : '文档1');
+    if(w.title !== ttl){
+      w.title = ttl;
+      var tt = w.el.querySelector('.wt-txt'); if(tt) tt.textContent = ttl;
+      var cap = document.querySelector('.taskbtn[data-id="'+w.id+'"] .cap');
+      if(cap) cap.textContent = ttl;
+    }
+    var page = w.bodyEl.querySelector('.wrd-page');
+    if(page){
+      var want = has ? bodyHtml() : blankHtml();
+      var tmp = document.createElement('div'); tmp.innerHTML = want;
+      var nh = tmp.firstChild ? tmp.firstChild.innerHTML : '';
+      var curPaper = page.querySelector('.wrd-paper');
+      var isDoc = !!(curPaper && curPaper.querySelector('p'));
+      if(has !== isDoc){
+        var np = page.parentNode;
+        if(np){ np.replaceChild(tmp.firstChild, page); }
+      }
+    }
+    var c = w.bodyEl.querySelector('.wrd-cnt');
+    var h = w.bodyEl.querySelector('.wrd-hid');
+    if(!has){
+      if(c) c.textContent = '';
+      if(h) h.textContent = '';
+      return;
+    }
     var n = DOC_ZI;
     var hid = Story.S.doc && Story.S.doc.hidden ? Story.S.doc.hidden : 0;
-    var c = w.bodyEl.querySelector('.wrd-cnt');
     if(c) c.textContent = '字符数 ' + n;
-    var h = w.bodyEl.querySelector('.wrd-hid');
     if(h) h.textContent = hid ? ('字数 ' + n + '　隐藏字符 ' + hid) : ('字数 ' + n);
   }
   function statsDlg(){
+    if(!received()) return balloon('Word','（空白文档，字数 0。）');
     WM.dlg({ title:'字数统计', ico:'info', w:310, h:230,
       html:'<div style="font-size:12px;line-height:1.9">页数：1<br>字数：'+DOC_ZI+'<br>字符数（计空格）：'+DOC_ZI+
         '<br>字符数（不计空格）：'+DOC_ZI+'<br>段落数：'+DOC_PG+
@@ -3200,6 +3410,7 @@ var Apps = (function(){
 
   /* 文档属性：保存记录 */
   function docProps(){
+    if(!received()) return balloon('Word','（空白文档，还没有属性。）');
     var rec = Story.saveRec||[];
     var html = '<div style="font-size:12px;line-height:1.7"><b>校对稿.doc 属性</b><br>大小：'+(Story.S.doc.size||'96 KB')+
       '<br><span style="font-size:11px;color:#666">（属性卡为演示补写；原片的文件创建时间未确认，未录。）</span><br><br><b>保存记录（最近 4 次）</b><br>'+
@@ -3310,8 +3521,10 @@ var Apps = (function(){
   }
   function delFont(n){
     if(n!=='虚席仿宋') return balloon('字体','（这个字体删不掉。也不该删。）');
-    // 弹《用户安装许可协议》：三个按钮都是「同意」
+    // 弹《用户安装许可协议》：窗口是活的——碰到鼠标/点到就出事（Story.protoTouched），
+    // Claude 会赶在出事前把它从外面关掉（Story.onProtoOpen）。
     protocol();
+    if(typeof Story!=='undefined' && Story.onFontDelete) Story.onFontDelete();
   }
 
   /* ---------------- 协议窗口（三条路都等于同意） ---------------- */
@@ -3325,6 +3538,35 @@ var Apps = (function(){
     ['第一百四十条','安装程序不会把用户机器里的文件偷偷发送出去，也不记录键盘输入……'],
     ['第一百四十二条','……信件、传真和来电均无人答复，用户长时间没有回音的，权利人按仍然在席处理，原有的登记予以保留，不作注销。']
   ];
+
+  /* 游戏内的协议窗口：碰到鼠标 / 点到 / 触屏碰到 → 立刻交给 Story（一碰就死） */
+  var _ptr = { x:-1, y:-1 };
+  document.addEventListener('pointermove', function(ev){ _ptr.x = ev.clientX; _ptr.y = ev.clientY; }, true);
+  function _inRect(el, cx, cy){
+    var r = el.getBoundingClientRect();
+    return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+  }
+  function guardProto(w){
+    var el = w.el;
+    /* 窗口弹出时鼠标本来就压在它上面（刚点完字体窗口的「删除」）：先不算「碰到」，等鼠标离开再回来才算 */
+    w._armed = !(_ptr.x >= 0 && _inRect(el, _ptr.x, _ptr.y));
+    function touch(ev){
+      if(typeof Story!=='undefined' && Story.protoTouched) Story.protoTouched();
+      if(ev){ ev.stopImmediatePropagation(); ev.preventDefault(); }
+    }
+    el.addEventListener('pointermove', function(ev){
+      if(ev.pointerType === 'touch') return;
+      if(!w._armed){
+        if(!_inRect(el, ev.clientX, ev.clientY)) w._armed = true;
+        return;
+      }
+      touch(ev);
+    }, true);
+    el.addEventListener('pointerdown', function(ev){ touch(ev); }, true);
+    el.addEventListener('touchstart', function(ev){ touch(ev); }, {capture:true, passive:false});
+    /* 点标题栏 × / 按钮：一律拦下（不再走「取消→弹两个」，碰了就死） */
+    el.addEventListener('click', function(ev){ ev.stopImmediatePropagation(); ev.preventDefault(); }, true);
+  }
 
   function protoWin(id, x, y){
     if(WM.has(id)){ WM.focus(id); return WM.get(id); }
@@ -3351,11 +3593,17 @@ var Apps = (function(){
         /* 标题栏的 × 也等于「同意」——要拦在 WM 关窗之前 */
         var x = w.el.querySelector('.wbtn.close');
         if(x) x.addEventListener('click', function(ev){ ev.stopImmediatePropagation(); ev.preventDefault(); Story.protocolClicked('x'); }, true);
+        guardProto(w);
       }
     });
     return win;
   }
-  function protocol(){ return protoWin('eula', 140, 80); }
+  function protocol(){
+    var fresh = !WM.has('eula');
+    var w = protoWin('eula', 140, 80);
+    if(fresh && typeof Story!=='undefined' && Story.onProtoOpen) Story.onProtoOpen();
+    return w;
+  }
 
   /* 点了「取消」或「×」：关掉这个，弹出来两个 */
   function dupProtocol(kind){
@@ -3451,32 +3699,9 @@ var Apps = (function(){
     b.classList.toggle('on', !!ip);
   }
   function netPanel(){
-    if(WM.has('netc')){ WM.focus('netc'); return; }
-    WM.create({
-      id:'netc', title:'网络连接', ico:'net', w:400, h:290, x:190, y:120,
-      body:'<div style="padding:10px 12px;font-size:12px">'+
-        '<div class="netrow"><span class="nd"></span><b>本地连接</b><span class="nst">'+(Story.has('netOn')?'已连接，速度 10.0 Mbps':'已连接')+'</span></div>'+
-        '<div style="font-size:11px;color:#555;margin:4px 0 8px">'+(Story.has('netOn')?'对端：<b>198.51.100.26</b>　已发送 0　已接收 0':'没有对端。')+'</div>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-          '<button class="xpbtn" data-na="disc">断开</button>'+
-          '<button class="xpbtn" data-na="fw">启用防火墙</button>'+
-          '<button class="xpbtn" data-na="ime">停用输入法</button>'+
-        '</div>'+
-        '<div class="netlog" style="margin-top:10px;font:11px/1.7 SimSun;color:#333;height:74px;overflow:auto;border:1px solid #d5d0c0;background:#fff;padding:4px 6px"></div>'+
-      '</div>',
-      onMount:function(w){
-        var lg = w.bodyEl.querySelector('.netlog');
-        function log(s){ var d=document.createElement('div'); d.textContent=s; lg.appendChild(d); lg.scrollTop=lg.scrollHeight; }
-        w.bodyEl.addEventListener('click', function(ev){
-          var b = ev.target.closest('[data-na]'); if(!b) return;
-          Sound.click();
-          var a = b.dataset.na;
-          if(a==='disc'){ log('正在断开本地连接…'); netOff('断开'); }
-          else if(a==='fw'){ log('Windows 防火墙已启用。'); netOff('防火墙'); }
-          else { log('一指禅输入法已停用。'); netOff('输入法'); }
-        });
-      }
-    });
+    /* 托盘只显示连接状态，不再提供断开/防火墙/停用输入法等操作 */
+    var ip = Story.has('netOn') ? '198.51.100.26' : '';
+    balloon('本地连接', ip ? ('已连接<br>对端 <b>'+ip+'</b>') : '已连接　没有对端。');
   }
   function netOff(how){
     Story.tryCut(how);
@@ -3739,17 +3964,107 @@ var Story = (function(){
   /* ============================================================
      协议窗口
      ============================================================ */
-  function protocolClicked(kind){
-    if(kind === 'ok'){
-      Sound.warn();
-      ending('pressed');
+  /* 进入游戏后，卸载「虚席仿宋」弹出的《用户安装许可协议》是活的：
+       · 鼠标移进去 / 点一下 / 手指碰到 → 立刻 ending('pressed')（一碰就死）
+       · 第一次打开：Claude 提醒「按哪个都不行」并马上用工具从外面关掉
+       · 以后每次打开：Claude 自动关掉，显示「已调用工具」
+       · 玩家明确对 Claude 说「不要再关闭这个窗口」→ Claude 警告后不再动手，窗口留下，碰了即死
+     （开局那个「虚席以待」窗只是展示，在 intro.js，不在 lethal 之列） */
+  var aliveWaiters = [];
+  function waitAlive(){
+    if(!S._dead) return Promise.resolve();
+    return new Promise(function(res){ aliveWaiters.push(res); });
+  }
+  function protoKilled(){
+    if(S._dead) return;
+    S._dead = true;
+    Sound.warn();
+    ending('pressed', function(){
+      S._dead = false;
+      Apps.closeProtocol();
+      if(S._protoHold){
+        S._protoHold = false;
+        S.flags.protoOpened = true;
+        if(waiting('protoOpened')) fire('protoOpened');
+      }
+      var ws = aliveWaiters; aliveWaiters = [];
+      ws.forEach(function(f){ try{ f(); }catch(e){} });
+    });
+  }
+  function protocolClicked(kind){ protoKilled(); }
+  function protoTouched(){ protoKilled(); }
+
+  function onProtoOpen(){
+    S.flags.protoCount = (S.flags.protoCount || 0) + 1;
+    if(S.flags.keepProto){
+      /* 他让我别关：我不动手，只把话说在前头 */
+      S._protoHold = true;
+      ClaudeApp.msg({
+        text:'……好。这个窗口我不关了。\n但你记住：鼠标碰它一下、手指碰它一下、随便点哪儿，都算你同意入席。别碰。',
+        think:['1. 是他让我别关的。', '2. 窗口我可以不碰——碰它的是他。'],
+        tools:[{ n:'放弃关闭窗口', a:'用户安装许可协议', r:'留在桌面' }]
+      });
       return;
     }
-    Sound.click();
-    S.flags.protoX = (S.flags.protoX || 0) + 1;
-    Apps.dupProtocol(kind);
-    fire('protoAny', kind);
+    if(!S.flags.protoSeen){
+      S.flags.protoSeen = true;
+      protoFirst();
+    } else {
+      protoAutoClose();
+    }
   }
+  async function protoFirst(){
+    if(!ClaudeApp.isOpen()) ClaudeApp.open();
+    await ClaudeApp.msg({
+      text:'别碰！三个按钮，其实是一个按钮——按哪个都不行，取消和 × 也一样。\n鼠标也别移过去。',
+      think:['1. 弹出来的是虚席仿宋的安装许可协议。', '2. 它不是让我看的，是让他按的。', '3. 碰到就完了——我得赶在那之前把它关掉。'],
+      tools:[{ n:'查看窗口', a:'用户安装许可协议', r:'一碰即入席' }]
+    });
+    await waitAlive();
+    if(!S.flags.keepProto){
+      await ClaudeApp.msg({
+        text:'我把它从外面关了。',
+        think:['1. 窗口不能留在桌上。', '2. 不点它的按钮，从外面关。'],
+        tools:[{ n:'关闭窗口', a:'用户安装许可协议', r:'已关闭' }]
+      });
+      await waitAlive();
+      if(!S.flags.keepProto) Apps.closeProtocol();
+    }
+    if(!S._dead){
+      S.flags.protoOpened = true;
+      if(waiting('protoOpened')) fire('protoOpened');
+    }
+  }
+  function protoAutoClose(){
+    (async function(){
+      if(!ClaudeApp.isOpen()) ClaudeApp.open();
+      await ClaudeApp.msg({
+        text:'（窗口又弹出来了。已调用工具：关闭窗口。）',
+        think:['1. 它又出来了。', '2. 关掉。别让它留在桌上。'],
+        tools:[{ n:'关闭窗口', a:'用户安装许可协议', r:'已关闭' }]
+      });
+      if(!S.flags.keepProto) Apps.closeProtocol();
+    })();
+  }
+
+  /* 玩家亲口对 Claude 说「不要再关闭这个窗口」：停止关窗 + 警告 */
+  function onClaudeText(text){
+    var t = String(text || '');
+    if(!/关|关闭|关掉|动/.test(t)) return false;
+    var askKeep = /(不要|别|不用|不许|不准|甭|停止|停|先别|别再).{0,6}(关|关闭|关掉|动)/.test(t) && /(窗口|协议|它|这个)/.test(t);
+    if(!askKeep) return false;
+    S.flags.keepProto = true;
+    var open = (typeof WM !== 'undefined') && WM.has('eula');
+    ClaudeApp.msg({
+      text: open
+        ? '……好。我不关它了。\n但它还留在你桌上——鼠标、手指，碰到它哪儿都算同意。别碰。'
+        : '……好。下次它再弹出来，我不关了。\n可你要记住：那个窗口，碰到哪儿都算同意。别碰。',
+      think:['1. 他让我别关。', '2. 点不点，是他的事。', '3. 我只把话说在前头。'],
+      tools:[{ n:'停止关闭窗口', a:'用户安装许可协议', r:'不再自动关闭' }]
+    });
+    return true;
+  }
+
   function seatBlankClicked(){
     Sound.warn();
     ending('seat');
@@ -3771,6 +4086,7 @@ var Story = (function(){
     if(waiting('groupJoined')) fire('groupJoined');
   }
   function onFontDelete(){
+    S.flags.fontDeleted = true;
     if(waiting('fontDel')) fire('fontDel');
   }
 
@@ -3781,9 +4097,9 @@ var Story = (function(){
       if(typeof Chat!=='undefined' && Chat.joined && Chat.joined()){
         return { text:'群号 7135206，兼职打字排版交流群，187 人。\n你已经在里面了。', tools:[{ n:'查看 QQ', a:'兼职打字排版交流群', r:'187 人' }] };
       }
-      return { text:'搜到了。宁州论坛兼职版有一帖：\n「谁有兼职打字排版的QQ群？」（tiezi.html）\n6 楼 打字社老K：「兼职打字排版交流群，有活大家分。」\n\n群号 7135206。\nQQ 主面板右上角「查找」→ 查找群 → 输入 7135206。',
+      return { text:'搜到了。宁州论坛兼职版有两条：\n· 【兼职】招打字排版，一页五块，日结（tid=19862，楼主 打字社老K）——正文写着：加 QQ 群 7135206（兼职打字排版交流群，186 人）。\n· 谁有兼职打字排版的QQ群？（tiezi.html）6 楼 打字社老K：「兼职打字排版交流群，有活大家分。」\n\n群号 7135206。\nQQ 主面板右上角「查找」→ 查找群 → 输入 7135206。',
         think:['1. 宁州论坛 · 求职招聘。', '2. 帖子里群号写着「登录后可见」，快照里是全文。'],
-        tools:[ { n:'搜索论坛', a:'兼职打字排版 QQ群', r:'1 帖 · tiezi.html' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206' } ] };
+        tools:[ { n:'搜索论坛', a:'【兼职】招打字排版', r:'1 帖 · tid=19862 · 打字社老K' }, { n:'读取帖子', a:'tid=19862', r:'群号 7135206 · 186 人' }, { n:'读取快照 6#', a:'打字社老K', r:'群号 7135206' } ] };
     }
     if(S.stage === 'ep3' && /字体|虚席|删/.test(t))
       return { text:'控制面板的字体列表里有一个「虚席仿宋」。\n删它之前，先看看它弹什么。', tools:[{ n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋' }] };
@@ -3916,6 +4232,8 @@ var Story = (function(){
     setClock(22, 58);
     Chat.recv('yuqian', '稿子发您了。收一下。');
     Chat.system('yuqian', '榆钱儿 向您发送了文件：校对稿.doc（96 KB）');
+    S.doc.received = true;          /* 从这一刻起 Word 里才有《校对稿.doc》；之前打开只是空白「文档1」 */
+    if(Apps.paintWord) Apps.paintWord();
     Apps.word();
     await cl('稿子到了。校对稿.doc，96 KB。', { btn:'排版',
       think:['1. Word 已经打开了。', '2. 先看多少字、多少页。'], tools:[ { n:'接收文件', a:'校对稿.doc', r:'96 KB' }, { n:'打开 Word', a:'校对稿.doc', r:'1 页' } ] });
@@ -3942,8 +4260,13 @@ var Story = (function(){
       '防火墙': '防火墙弹了个框：「是否仍然允许 198.51.100.26？」\n……是它替我点的「允许」。',
       '输入法': '输入法停用了。候选栏没了。\n网络还在。'
     };
+    /* 托盘不再有「断开 / 防火墙 / 停用输入法」那些按钮：断法改成对 Claude 说（三个按钮各试一次） */
+    var cutWays = ['断开','防火墙','输入法'];
     for(var i = 0; i < 3; i++){
-      var how = await gate('cut');
+      var how = await choose('它还在线。\n' + (i === 0 ? '怎么断？' : '还剩 ' + cutWays.slice(i).join(' / ') + '。'),
+        cutWays.slice(i).map(function(x){ return [x, x]; }),
+        { think: i === 0 ? ['1. 先把连接断掉。', '2. 断不掉再想别的。'] : ['1. 又连上了。', '2. 换一个办法。'],
+          tools:[ { n:'查看本地连接', a:'198.51.100.26', r:'已连接' } ] });
       flag('netOn', true); Apps.setNet('198.51.100.26');
       await cl('……' + (cutMsg[how] || '又连上了。') + '\n\n1 秒都没到。', {
         btn: i < 2 ? '再试别的' : '……', tools:[ { n:'断' + how, a:'本地连接', r:'0.4 秒后重连' } ] });
@@ -4082,17 +4405,14 @@ var Story = (function(){
       think:['1. 稿子用的是虚席仿宋排的。', '2. 删字体，看它求不求人。'],
       tools:[ { n:'查看字体文件夹', a:'控制面板 · 字体', r:'含 虚席仿宋' } ] });
     Apps.fonts();
-    var fx = await Promise.race([gate('fontDel')]);
-    if(fx !== 'eula'){ /* 兜底 */ }
+    /* 他在字体窗口点了「删除虚席仿宋」→ 协议窗口弹出（碰到就死）；
+       第一次由 Story.onProtoOpen 负责：Claude 警告「按哪个都不行」并用工具从外面关掉，然后 fire('protoOpened')。
+       如果他在更早的时候就删过字体，这里直接往下走。 */
+    if(!S.flags.protoOpened) await gate('protoOpened');
 
     /* 三个按钮都等于同意 */
-    await cl('三个按钮，其实是一个按钮。\n您点哪一个，我们都为您办理。', { btn:'看协议',
-      think:['1. 「取消」和「×」不会关掉它。', '2. 关一个，弹两个。'], tools:[ { n:'读取协议', a:'用户安装许可协议', r:'全文 28,800 字' } ] });
-    var px = await gate('protoAny');
-    await cl('你看。关掉一个，弹出来两个。\n「取消」和「×」，跟「我同意」是同一件事。', { btn:'翻第一百一十一条',
-      think:['1. 协议里有一条被加粗了。', '2. 先读那一条。'], tools:[ { n:'定位条款', a:'第 111 条', r:'加粗' } ] });
-    var art = document.getElementById('art111');
-    if(art && art.parentNode){ art.parentNode.scrollTop = art.offsetTop - 80; }
+    await cl('三个按钮，其实是一个按钮。\n「取消」和「×」，跟「我同意」是同一件事——点哪一个，都算你同意入席。\n所以别碰它。', { btn:'翻第一百一十一条',
+      think:['1. 「取消」和「×」不会关掉它。', '2. 协议里有一条被加粗了。', '3. 先读那一条。'], tools:[ { n:'读取协议', a:'用户安装许可协议', r:'全文 28,800 字' }, { n:'定位条款', a:'第 111 条', r:'加粗' } ] });
     await cl('第一百一十一条。\n\n（一）本字库如有缺字，由用户名下的字补足。用户每键入一个空白，视为补上一字。\n（二）本字库按席位授权，每套六十席。交回文稿或点击「我同意」，即为入席，以全名为准。席位概不退还。', {
       btn:'六十席……', think:['1. 「键入一个空白，视为补上一字。」', '2. 「每套六十席。」', '3. 「交回文稿或点击我同意，即为入席。」'],
       tools:[ { n:'高亮条款', a:'第 111 条', r:'（一）（二）' } ] });
@@ -4356,9 +4676,11 @@ var Story = (function(){
     S:S, END:END, has:has, mark:mark, flag:flag, gate:gate, fire:fire, waiting:waiting,
     setClock:setClock, clockText:clockText, dateText:dateText, paintClock:paintClock,
     stage:stage, st:st, statusOf:statusOf, onBlank:onBlank, onPick:onPick,
-    protocolClicked:protocolClicked, seatBlankClicked:seatBlankClicked,
+    protocolClicked:protocolClicked, protoTouched:protoTouched, onProtoOpen:onProtoOpen, onClaudeText:onClaudeText,
+    seatBlankClicked:seatBlankClicked,
     tryCut:tryCut, onGroupSend:onGroupSend, onGroupJoined:onGroupJoined, onFontDelete:onFontDelete,
-    claudeReply:claudeReply, qqReply:qqReply, start:start
+    claudeReply:claudeReply, qqReply:qqReply, start:start,
+    reset:function(){ try{ localStorage.removeItem('bp2004.settings.v2'); }catch(e){} location.reload(); }
   };
 })();
 
@@ -4379,12 +4701,14 @@ var SettingsApp = (function(){
       body:
         '<div class="set">'+
           '<h3>网络接口（OpenAI 兼容）</h3>'+
-          '<div class="row"><label>Base URL</label><input type="text" data-k="apiBase" placeholder="https://api.openai.com"></div>'+
-          '<div class="row"><label>API Key</label><input type="password" data-k="apiKey" placeholder="sk-..."></div>'+
-          '<div class="row"><label>模型名</label><input type="text" data-k="apiModel" placeholder="gpt-4o-mini"></div>'+
-          '<div class="tip">留空即使用本地脚本化回复，离线也能完整通关。<br>'+
+          '<div class="row"><label>Base URL</label><input type="text" data-k="apiBase" placeholder="https://api.deepseek.com/v1"></div>'+
+          '<div class="row"><label>API Key</label><input type="password" data-k="apiKey" placeholder="sk-... 必填"></div>'+
+          '<div class="row"><label>模型名</label><input type="text" data-k="apiModel" placeholder="deepseek-chat"></div>'+
+          '<div class="tip"><b>API Key 留空：</b>Claude 只按本地脚本回复（离线也能完整通关）。<br>'+
+          '<b>填上 Key：</b>Claude 会真的回答，并调用工具（开窗、翻页、展示工具结果）。<br>'+
           '请求会发到 <code>Base/v1/chat/completions</code>；跨域被拦时浏览器控制台会有提示。</div>'+
           '<div class="acts"><button class="xpbtn" data-test>测试连接</button>'+
+          '<button class="xpbtn" data-guide>AI 接入引导</button>'+
           '<button class="xpbtn" data-clear>清空接口配置</button></div>'+
           '<div class="tip" data-testmsg style="min-height:16px;color:#555"></div>'+
 
@@ -4447,6 +4771,7 @@ var SettingsApp = (function(){
           b.querySelector('[data-testmsg]').textContent = '已清空，改用本地回复。';
           Sound.ok();
         });
+        b.querySelector('[data-guide]').addEventListener('click', function(){ aiGuide(true); });
         b.querySelector('[data-endings]').addEventListener('click', showEndings);
         b.querySelector('[data-reset]').addEventListener('click', function(){
           WM.dlg({
@@ -4477,7 +4802,7 @@ var SettingsApp = (function(){
       iniPatched:'改过 ini',sawList:'看过名单',restored:'已还原',cacheFound:'缓存原图',hexDone:'改过字体'};
     Object.keys(map).forEach(function(k){ if(Story.has(k)) on.push(map[k]); });
     var el = b.querySelector('[data-flags]');
-    if(el) el.textContent = '当前标记：' + (on.length?on.join(' · '):'（还没开始）') + '　阶段：' + Story.stage();
+    if(el) el.textContent = '当前标记：' + (on.length?on.join(' · '):'（还没开始）') + '　阶段：' + Story.S.stage;
   }
 
   function showEndings(){
@@ -4497,7 +4822,47 @@ var SettingsApp = (function(){
     });
   }
 
-  return { open:open, applyFx:applyFx, applyImeBar:applyImeBar, showEndings:showEndings };
+  /* ---------------- AI 接入引导（开局后弹 / 设置里也能再开） ----------------
+     默认就接 OpenAI 兼容接口（Base / 模型已预填），只差一把 API Key；
+     不填也能玩（本地脚本），所以对话框里把「不填也能玩」和「填了会怎样」都写清楚。 */
+  function aiGuide(force){
+    if(WM.has('ai-guide')){ WM.focus('ai-guide'); return; }
+    if(!force && typeof AI !== 'undefined' && AI.enabled()) return;
+    var s = Settings.all();
+    WM.dlg({
+      id:'ai-guide', title:'AI 接入 · 配置引导', ico:'claude', w:452, h:300, top:true,
+      html:
+        '<div class="aig">'+
+          '<div class="aig-h">给 Claude 接上 AI</div>'+
+          '<div class="aig-p">游戏里的 Claude 默认接 <b>OpenAI 兼容接口</b>（Base 和模型已经预填好了）。填上 API Key，它就会真的回答你，还会自己调用工具：开窗口、翻网页、展示查到的结果。<br>不填也能玩，只是 Claude 只会照本地脚本说话。</div>'+
+          '<div class="aig-row"><label>Base URL</label><input type="text" data-g="apiBase" value="'+esc(s.apiBase||'')+'" spellcheck="false"></div>'+
+          '<div class="aig-row"><label>API Key</label><input type="password" data-g="apiKey" value="'+esc(s.apiKey||'')+'" placeholder="sk-…（必填）" spellcheck="false"></div>'+
+          '<div class="aig-row"><label>模型名</label><input type="text" data-g="apiModel" value="'+esc(s.apiModel||'')+'" spellcheck="false"></div>'+
+          '<div class="aig-tip" data-gmsg>DeepSeek、OpenAI 等兼容接口都行；密钥只存在这台电脑的浏览器里。稍后也可以在「设置」里改。</div>'+
+        '</div>',
+      buttons:[
+        { label:'保存并接入', cb:function(w){ return saveGuide(w); } },
+        { label:'先不填，用本地回复', cb:function(){ Settings.set('aiGuideSeen', true); } }
+      ]
+    });
+    Settings.set('aiGuideSeen', true);
+  }
+  function saveGuide(w){
+    ['apiBase','apiKey','apiModel'].forEach(function(k){
+      var inp = w.bodyEl.querySelector('[data-g="'+k+'"]');
+      if(inp) Settings.set(k, inp.value.trim());
+    });
+    if(typeof ClaudeApp !== 'undefined' && ClaudeApp.syncAI) ClaudeApp.syncAI();
+    var msg = w.bodyEl.querySelector('[data-gmsg]');
+    if(typeof AI === 'undefined' || !AI.enabled()){
+      if(msg){ msg.style.color = '#a33'; msg.textContent = '还差 API Key（或模型名）：现在先按本地脚本回复，随时可以点 Claude 窗口顶部的提示回来填。'; }
+      return false;   /* 不关窗，让他补 */
+    }
+    Sound.ok();
+    return true;
+  }
+
+  return { open:open, applyFx:applyFx, applyImeBar:applyImeBar, showEndings:showEndings, aiGuide:aiGuide };
 })();
 
 </script>
@@ -4505,8 +4870,8 @@ var SettingsApp = (function(){
 /* ============================================================
    intro.js — 开始界面（彩蛋）
    ------------------------------------------------------------
-   1) 先弹剧情里那个「虚席仿宋 — 卸载」窗（虚席以待 / 删除前，请先同意协议）
-   2) 点「我同意」「取消」「×」里的任何一个，都弹「内测登记表」姓名输入窗
+   1) 先弹一个展示用的「虚席仿宋 — 卸载」窗：只有「虚席以待」、「请同意用户协议」、两个按钮和右上角 ×
+   2) 点「我同意」「取消」「×」里的任何一个都算开始游戏（不失败）→ 弹「内测登记表」姓名输入窗
    3) 姓名框默认留空；输入到第 3 个字符的瞬间 → 直接黑屏 + 特效 → 正式开局
       （「登记」按钮 / 回车仍可按原流程提交；1~2 个字符时不自动跳转）
    这不是取名：主角永远叫陈实。
@@ -4541,16 +4906,11 @@ var Intro = (function(){
       '</div>'+
       '<div class="ix-body">'+
         '<div class="ix-hero">虚席以待</div>'+
-        '<div class="ix-line">删除前，请先同意协议</div>'+
-        '<div class="ix-file">'+
-          '<div><span>字体文件</span>C:\\WINDOWS\\Fonts\\虚席仿宋.TTF</div>'+
-          '<div><span>大&nbsp;&nbsp;&nbsp;&nbsp;小</span>12,288 KB</div>'+
-        '</div>'+
+        '<div class="ix-line">请同意用户协议</div>'+
         '<div class="ix-btns">'+
           '<button class="xpbtn" data-ok="1">我同意</button>'+
           '<button class="xpbtn" data-cancel="1">取消</button>'+
         '</div>'+
-        '<div class="ix-foot">卸载程序 v1.10　·　虚席仿宋字库　·　（演示复刻）</div>'+
       '</div>'+
     '</div>';
   }
@@ -4861,7 +5221,7 @@ var Intro = (function(){
           '<div class="smi" data-a="off"><span class="i">'+ico('warn')+'</span>关闭计算机</div>'+
         '</div>'+
       '</div>'+
-      '<div class="sm-foot"><span id="sm-foot-nm">陈实</span><span style="opacity:.8">一指禅</span></div>';
+      '<div class="sm-foot"><span id="sm-foot-nm">陈实</span></div>';
 
     sm.addEventListener('click', function(ev){
       var it = ev.target.closest('.smi'); if(!it) return;
@@ -4956,7 +5316,13 @@ var Intro = (function(){
     setTimeout(function(){
       veil.classList.add('off');
       setTimeout(function(){ veil.style.display = 'none'; }, 700);
-      if(typeof Intro !== 'undefined') Intro.run(function(){ Story.start(); }); else Story.start();
+      if(typeof Intro !== 'undefined') Intro.run(function(){
+        Story.start();
+        /* 开始画面之后：引导接入 AI（没有密钥时每次进游戏都提醒；有密钥就不打扰） */
+        setTimeout(function(){
+          if(typeof SettingsApp !== 'undefined' && SettingsApp.aiGuide && typeof AI !== 'undefined' && !AI.enabled()) SettingsApp.aiGuide();
+        }, window.__bpFast ? 120 : 1500);
+      }); else Story.start();
     }, window.__bpFast ? 60 : 2100);
 
     if(location.hash === '#settings') setTimeout(function(){ SettingsApp.open(); }, 1200);
