@@ -1276,62 +1276,6 @@
                       "surface": "card",
                       "pad": "14px 15px",
                       "padMd": "16px 17px",
-                      "href": "https://github.com/xiaohezawa/ClassGuard",
-                      "children": [
-                        {
-                          "type": "group",
-                          "layout": "row",
-                          "gap": 8,
-                          "align": "baseline",
-                          "children": [
-                            {
-                              "type": "text",
-                              "style": "subtitle",
-                              "content": "ClassGuard",
-                              "grow": true,
-                              "clamp": 2,
-                              "lh": 1.65
-                            },
-                            {
-                              "type": "icon",
-                              "glyph": "→",
-                              "push": true
-                            }
-                          ]
-                        },
-                        {
-                          "type": "text",
-                          "style": "small",
-                          "tone": "muted",
-                          "mt": 5,
-                          "content": "教室电脑管理程序（链接是滚木）"
-                        },
-                        {
-                          "type": "group",
-                          "layout": "wrap",
-                          "gap": 6,
-                          "mt": 10,
-                          "children": [
-                            {
-                              "type": "chip",
-                              "size": "sm",
-                              "content": "Python"
-                            },
-                            {
-                              "type": "chip",
-                              "size": "sm",
-                              "content": "Windows"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "group",
-                      "layout": "col",
-                      "surface": "card",
-                      "pad": "14px 15px",
-                      "padMd": "16px 17px",
                       "href": "./blankdemo.html",
                       "children": [
                         {
@@ -1343,7 +1287,7 @@
                             {
                               "type": "text",
                               "style": "subtitle",
-                              "content": "空白占位 Demo",
+                              "content": "游戏demo",
                               "grow": true,
                               "clamp": 2,
                               "lh": 1.65
@@ -1360,7 +1304,7 @@
                           "style": "small",
                           "tone": "muted",
                           "mt": 5,
-                          "content": "2004 年的 Windows XP 解谜：接单排版、查人，四个结局（单文件，离线可玩）"
+                          "content": "《空白占位》：2004 年的 Windows XP 解谜，接单排版、查人，四个结局（单文件，离线可玩）"
                         },
                         {
                           "type": "group",
