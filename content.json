@@ -1325,6 +1325,67 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "type": "group",
+                      "layout": "col",
+                      "surface": "card",
+                      "pad": "14px 15px",
+                      "padMd": "16px 17px",
+                      "href": "./项目网站/blankdemo.html",
+                      "children": [
+                        {
+                          "type": "group",
+                          "layout": "row",
+                          "gap": 8,
+                          "align": "baseline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "subtitle",
+                              "content": "空白占位 Demo",
+                              "grow": true,
+                              "clamp": 2,
+                              "lh": 1.65
+                            },
+                            {
+                              "type": "icon",
+                              "glyph": "→",
+                              "push": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "style": "small",
+                          "tone": "muted",
+                          "mt": 5,
+                          "content": "2004 年的 Windows XP 解谜：接单排版、查人，四个结局（单文件，离线可玩）"
+                        },
+                        {
+                          "type": "group",
+                          "layout": "wrap",
+                          "gap": 6,
+                          "mt": 10,
+                          "children": [
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "HTML"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "解谜"
+                            },
+                            {
+                              "type": "chip",
+                              "size": "sm",
+                              "content": "单文件"
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
