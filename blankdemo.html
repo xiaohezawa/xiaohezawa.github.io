@@ -2339,7 +2339,10 @@ var Claude = ClaudeApp;
    chat.js — 腾讯QQ（2004 皮肤）/ 好友私聊 / 群聊
    ------------------------------------------------------------
    · 主角昵称「一指禅」（新注册的号，UID 31406）
-   · 我的好友：房东、阿杰、表哥；最近联系人（临时会话）：论文哥、榆钱儿、快手阿华、打字社老K
+   · 我的好友：房东、阿杰、表哥；最近联系人（临时会话）：论文哥、打字社老K
+   · 榆钱儿 / 快手阿华 是事件驱动出现的：在她们第一次主动发消息之前，
+     好友列表、最近联系人、群成员列表和任何聊天窗口里都不存在这两个号；
+     榆钱儿 = 22:56 私聊第一条；快手阿华 = 22:54 群里的第一条广告。
    · 群「兼职打字排版交流群」（7135206；加群前 8/186，加群后 9/187）不在列表里：
      玩家看帖 → 让 Claude 搜到群号 → 自己在 QQ「查找」里输群号 → 申请 → 通过 → 才入列表
    · 好友状态由 Story.statusOf(k) 驱动；Chat.sync() 在每次剧情标记变化后对表。
@@ -2358,18 +2361,40 @@ var Chat = (function(){
   };
 
   var state = {
-    yuqian:{ name:'榆钱儿', sign:'榆钱儿也是饭', st:'online', log:[], win:null },
-    ahua:{ name:'快手阿华', sign:'打字排版 又快又好', st:'online', log:[], win:null },
+    yuqian:{ name:'榆钱儿', sign:'榆钱儿也是饭', st:'online', log:[], win:null, shown:false },
+    ahua:{ name:'快手阿华', sign:'打字排版 又快又好', st:'online', log:[], win:null, shown:false },
     laok:{ name:'打字社老K', sign:'宁州文印打字社', st:'online', log:[], win:null },
     lunwenge:{ name:'论文哥', sign:'论文查重 改格式', st:'online', log:[], win:null },
     fangdong:{ name:'房东', sign:'房租每月 1 号交', st:'away', log:[], win:null },
     ajie:{ name:'阿杰', sign:'常在网吧通宵', st:'online', log:[], win:null },
     biao:{ name:'表哥', sign:'', st:'online', log:[], win:null },
     group:{ name:'兼职打字排版交流群', no:'7135206', members:186, online:8, joined:false,
-      list:['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'], log:[], win:null }
+      list:['打字社老K','夜猫子','寂寞de鱼'], log:[], win:null }
   };
 
   var HL_WORDS = ['五百','一页','定金','两百','稿子','排版','校对稿','零点','天亮前','生日','位子','阿华','小榆','没事'];
+
+  /* 事件驱动露出的两个号（群里的显示名 → 会话键） */
+  var LATE_NAMES = { '榆钱儿':'yuqian', '快手阿华':'ahua' };
+  function shown(k){ return !!(state[k] && state[k].shown !== false); }
+  function refresh(){
+    if(WM.has('qq')) paintList(WM.get('qq'));
+    if(state.group.win && WM.has(state.group.win.id)) paintGroup(state.group.win);
+  }
+  /* 对方第一次主动发来消息：此刻才把号放进列表 / 群成员，并重绘 */
+  function reveal(k){
+    var c = state[k]; if(!c || c.shown !== false) return false;
+    c.shown = true;
+    var gl = state.group.list || (state.group.list = []);
+    if(k === 'yuqian' && gl.indexOf('榆钱儿') < 0) gl.push('榆钱儿');
+    if(k === 'ahua' && gl.indexOf('快手阿华') < 0) gl.push('快手阿华');
+    refresh();
+    return true;
+  }
+  function revealName(nm){
+    var k = LATE_NAMES[nm];
+    if(k) reveal(k);
+  }
 
   function hl(t){
     var out = esc(t);
@@ -2439,10 +2464,11 @@ var Chat = (function(){
   function paintList(w){
     var box = w.bodyEl.querySelector('.qqlist'); if(!box) return;
     var sel = box.querySelector('[data-c].sel'); var selKey = sel ? sel.dataset.c : null;
+    var recent = ['lunwenge','yuqian','ahua','laok'].filter(shown).map(contactRow).join('');
     box.innerHTML = '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px">我的好友</div>'+
       contactRow('fangdong') + contactRow('ajie') + contactRow('biao') +
       '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px;margin-top:4px">最近联系人</div>'+
-      contactRow('lunwenge') + contactRow('yuqian') + contactRow('ahua') + contactRow('laok') +
+      recent +
       '<div style="padding:3px 8px;color:#1b4b8f;font-size:11px;margin-top:4px">群</div>' +
       (state.group.joined ? contactRow('group') :
         '<div class="qq-nogrp">还没有加入任何群<br><span>点右上角「查找」输入群号加群</span></div>');
@@ -2457,7 +2483,7 @@ var Chat = (function(){
   /* ---------------- 会话窗口 ---------------- */
   function openChat(k){
     if(k==='group') return openGroup();
-    var c = state[k]; if(!c) return;
+    var c = state[k]; if(!c || !shown(k)) return null;   /* 还没主动来消息：号不存在 */
     if(c.win && WM.has(c.win.id)){ WM.focus(c.win.id); return c.win; }
     var pos = { yuqian:[120,120], ahua:[320,150], laok:[200,70], lunwenge:[150,90], fangdong:[240,100], ajie:[260,130], biao:[280,90] }[k] || [160,110];
     var w = WM.create({
@@ -2544,7 +2570,12 @@ var Chat = (function(){
   function say(k, text, opt){
     opt = opt || {};
     var c = state[k]; if(!c) return;
-    if(k==='group' && !c.joined) return;
+    if(k === 'group'){
+      if(!c.joined) return;
+      revealName(opt.name);                 /* 群里的第一条消息发出时才露出这个号 */
+    } else {
+      reveal(k);                            /* 私聊第一条消息到达时才生成这个号 */
+    }
     c.log.push({ who: opt.sys ? 'sys' : 'them', text:text, time:opt.time || Story.clockText(), name:opt.name, grey:opt.grey, raw:opt.raw });
     if(k==='group'){ if(!c.win || !WM.has(c.win.id)) openGroup(); else paintLog(c.win,k); return; }
     if(!c.win || !WM.has(c.win.id)) openChat(k); else paintLog(c.win, k);
@@ -2553,12 +2584,12 @@ var Chat = (function(){
   }
   function me(k, text, opt){
     opt = opt || {};
-    var c = state[k]; if(!c) return;
+    var c = state[k]; if(!c || !shown(k)) return;
     c.log.push({ who:'me', text:text, time:opt.time || Story.clockText(), name:opt.name });
     if(c.win && WM.has(c.win.id)) paintLog(c.win, k);
   }
   function system(k, text, grey){
-    var c = state[k]; if(!c) return;
+    var c = state[k]; if(!c || !shown(k)) return;
     c.log.push({ who:'sys', text:text, grey:grey!==false });
     if(c.win && WM.has(c.win.id)) paintLog(c.win, k);
   }
@@ -2628,7 +2659,7 @@ var Chat = (function(){
     if(c.joined) return;
     c.joined = true;
     c.members = 187; c.online = 9;
-    c.list = c.list || ['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'];
+    c.list = c.list || ['打字社老K','夜猫子','寂寞de鱼'];   /* 榆钱儿 / 快手阿华 等首次发消息再进列表 */
     if(c.list.indexOf('一指禅') < 0) c.list.push('一指禅');
     c.log.push({ who:'sys', text:'你已加入群「兼职打字排版交流群」（187 人）。', grey:false });
     if(WM.has('qq')) paintList(WM.get('qq'));
@@ -2677,7 +2708,7 @@ var Chat = (function(){
     if(g) g.textContent = (state.group.online||8) + '/' + tot;
     var mem = w.bodyEl.querySelector('.qq-members');
     if(mem){
-      mem.innerHTML = '<b>群成员 ('+tot+')</b>' + (state.group.list||['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼']).map(function(n){
+      mem.innerHTML = '<b>群成员 ('+tot+')</b>' + (state.group.list||['打字社老K','夜猫子','寂寞de鱼']).map(function(n){
         return '<div'+(n==='一指禅'?' class="me"':'')+'>'+(n==='一指禅'?'★ ':'')+esc(n)+'</div>';
       }).join('') + '<div style="color:#888;margin-top:4px">…… 共 '+tot+' 人</div>';
     }
@@ -2691,9 +2722,10 @@ var Chat = (function(){
     if(typeof Story.onGroupSend === 'function') Story.onGroupSend(txt);
   }
   function addMember(name){
+    if(LATE_NAMES[name]){ reveal(LATE_NAMES[name]); return; }
     var c = state.group;
     c.online = (c.online||8) + 1;
-    c.list = c.list || ['打字社老K','榆钱儿','快手阿华','夜猫子','寂寞de鱼'];
+    c.list = c.list || ['打字社老K','夜猫子','寂寞de鱼'];
     if(c.list.indexOf(name) < 0) c.list.push(name);
     if(c.win && WM.has(c.win.id)) paintGroup(c.win);
     if(WM.has('qq')) paintList(WM.get('qq'));
@@ -4475,13 +4507,14 @@ var SettingsApp = (function(){
    ------------------------------------------------------------
    1) 先弹剧情里那个「虚席仿宋 — 卸载」窗（虚席以待 / 删除前，请先同意协议）
    2) 点「我同意」「取消」「×」里的任何一个，都弹「内测登记表」姓名输入窗
-   3) 输入满两个字 → 登记 → 短暂黑屏（像显示器断电）→ 正式开局
+   3) 姓名框默认留空；输入到第 3 个字符的瞬间 → 直接黑屏 + 特效 → 正式开局
+      （「登记」按钮 / 回车仍可按原流程提交；1~2 个字符时不自动跳转）
    这不是取名：主角永远叫陈实。
    ============================================================ */
 'use strict';
 
 var Intro = (function(){
-  var layer = null, done = null, stage = 0, busy = false;
+  var layer = null, done = null, stage = 0, busy = false, composing = false;
 
   function run(cb){
     done = cb; stage = 1; busy = false;
@@ -4492,6 +4525,8 @@ var Intro = (function(){
     layer.addEventListener('click', onClick);
     layer.addEventListener('input', onInput);
     layer.addEventListener('keydown', onKey);
+    layer.addEventListener('compositionstart', onCompStart);
+    layer.addEventListener('compositionend', onCompEnd);
   }
 
   /* ---------- 第一屏：卸载窗 ---------- */
@@ -4535,7 +4570,7 @@ var Intro = (function(){
           '<div class="ix-webh">虚席仿宋　内测登记表</div>'+
           '<div class="ix-websub">此表随安装程序一同提供，请勿外传。</div>'+
           '<table class="ix-tb">'+
-            '<tr><td class="lb">姓　　名</td><td class="fd"><input id="ix-name" maxlength="2" autocomplete="off" spellcheck="false" value="陈实"></td></tr>'+
+            '<tr><td class="lb">姓　　名</td><td class="fd"><input id="ix-name" maxlength="8" autocomplete="off" spellcheck="false"></td></tr>'+
           '</table>'+
           '<div class="ix-note">请填写全名，一个字也不能少。前面空着的位置照样保留。</div>'+
           '<div class="ix-note dim2">（演示复刻：此表只保留姓名一栏；机位、登记时间等栏目未在原片中确认，未录。）</div>'+
@@ -4556,18 +4591,39 @@ var Intro = (function(){
     if(t.closest('[data-submit]')){ Sound.click(); submit(); return; }
   }
 
+  function chars(v){ return Array.from(String(v == null ? '' : v).replace(/\s/g,'')).length; }
+  function onCompStart(){ composing = true; }
+  function onCompEnd(ev){
+    composing = false;
+    if(ev.target && ev.target.id === 'ix-name') checkInput(ev.target);
+  }
   function onInput(ev){
-    if(ev.target.id !== 'ix-name') return;
-    var v = ev.target.value || '';
-    Sound.type();
-    var n = v.replace(/\s/g,'').length;
+    if(ev.target.id !== 'ix-name' || busy) return;
+    if(composing || ev.isComposing) return;
+    checkInput(ev.target);
+  }
+  /* 第 3 个字符一到：立刻黑屏 + 特效（不等回车/按钮/延时） */
+  function checkInput(inp){
+    if(!inp || busy) return;
+    var n = chars(inp.value);
+    if(n > 0) Sound.type();
+    if(n >= 3){ triggerNow(); return; }
     var hint = layer.querySelector('.ix-hint');
-    if(hint) hint.textContent = n>=2 ? '登记中…' : '请填写全名';
-    if(n >= 2) setTimeout(submit, 420);
+    if(hint && !hint.classList.contains('done')) hint.textContent = n > 0 ? '请填写全名' : '全名';
+  }
+  function triggerNow(){
+    if(stage !== 2 || busy) return;
+    var inp = layer.querySelector('#ix-name');
+    if(!inp || chars(inp.value) < 3) return;
+    busy = true;
+    inp.readOnly = true; inp.classList.add('ro'); inp.blur();
+    var hint = layer.querySelector('.ix-hint');
+    if(hint){ hint.textContent = '已登记。'; hint.classList.add('done'); }
+    blackout();
   }
 
   function onKey(ev){
-    if(ev.target.id === 'ix-name' && ev.key === 'Enter'){ ev.preventDefault(); submit(); }
+    if(ev.target.id === 'ix-name' && ev.key === 'Enter' && !composing && !ev.isComposing){ ev.preventDefault(); submit(); }
   }
 
   function toForm(){
@@ -4584,9 +4640,9 @@ var Intro = (function(){
     if(stage !== 2 || busy) return;
     var inp = layer.querySelector('#ix-name');
     var name = inp ? (inp.value||'').replace(/\s/g,'') : '';
-    if(name.length < 2){ Sound.error(); shake('#ix-form'); return; }
+    if(chars(name) < 2){ Sound.error(); shake('#ix-form'); return; }
     busy = true;
-    if(inp){ inp.readOnly = true; inp.blur(); }
+    if(inp){ inp.readOnly = true; inp.classList.add('ro'); inp.blur(); }
     var hint = layer.querySelector('.ix-hint');
     if(hint){ hint.textContent = '已登记。'; hint.classList.add('done'); }
     setTimeout(blackout, 300);
@@ -4609,6 +4665,9 @@ var Intro = (function(){
       layer.removeEventListener('click', onClick);
       layer.removeEventListener('input', onInput);
       layer.removeEventListener('keydown', onKey);
+      layer.removeEventListener('compositionstart', onCompStart);
+      layer.removeEventListener('compositionend', onCompEnd);
+      composing = false;
       if(done) done();
     }, 1500);
   }
