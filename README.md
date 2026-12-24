@@ -10,6 +10,7 @@ content.json         全部内容：meta / theme / sources / composites / blocks
 icons/               图标 png（GitHub / Bilibili / QQ / 邮箱 / 五台服务器）
 avatar/              头像 avatar.png，另有 bg-sample.png 作测试用
 background/          整页背景图 bg.jpg，原图 bg-original.jpg（页面不引用）
+favicon.ico          标签页图标（头像缩放到 16/32/48）
 组件语法说明.md       字段、组件、数据源、可选字段收缩的完整写法
 blankdemo.html        《空白占位》Demo，单文件网页游戏（独立页面，不受 content.json 控制）
 ```
