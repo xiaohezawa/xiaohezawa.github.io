@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merry Christ mess</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .text {
+    font-size: clamp(80px, 18vw, 260px);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #fff;
+    animation: rainbow 2s linear infinite, flicker 0.15s infinite;
+  }
+  @keyframes rainbow {
+    0%   { text-shadow:
+            0 0 10px #ff0000, 0 0 20px #ff0000, 0 0 40px #ff7f00,
+            0 0 80px #ffff00, 0 0 120px #00ff00, 0 0 160px #0000ff,
+            0 0 200px #8b00ff;
+           color: #ff0043; }
+    16%  { text-shadow:
+            0 0 10px #ff7f00, 0 0 20px #ff7f00, 0 0 40px #ffff00,
+            0 0 80px #00ff00, 0 0 120px #0000ff, 0 0 160px #8b00ff,
+            0 0 200px #ff0000;
+           color: #ff7f00; }
+    33%  { text-shadow:
+            0 0 10px #ffff00, 0 0 20px #ffff00, 0 0 40px #00ff00,
+            0 0 80px #0000ff, 0 0 120px #8b00ff, 0 0 160px #ff0000,
+            0 0 200px #ff7f00;
+           color: #eaff00; }
+    50%  { text-shadow:
+            0 0 10px #00ff00, 0 0 20px #00ff00, 0 0 40px #0000ff,
+            0 0 80px #8b00ff, 0 0 120px #ff0000, 0 0 160px #ff7f00,
+            0 0 200px #ffff00;
+           color: #00ff66; }
+    66%  { text-shadow:
+            0 0 10px #0000ff, 0 0 20px #0000ff, 0 0 40px #8b00ff,
+            0 0 80px #ff0000, 0 0 120px #ff7f00, 0 0 160px #ffff00,
+            0 0 200px #00ff00;
+           color: #00b3ff; }
+    83%  { text-shadow:
+            0 0 10px #8b00ff, 0 0 20px #8b00ff, 0 0 40px #ff0000,
+            0 0 80px #ff7f00, 0 0 120px #ffff00, 0 0 160px #00ff00,
+            0 0 200px #0000ff;
+           color: #b300ff; }
+    100% { text-shadow:
+            0 0 10px #ff0000, 0 0 20px #ff0000, 0 0 40px #ff7f00,
+            0 0 80px #ffff00, 0 0 120px #00ff00, 0 0 160px #0000ff,
+            0 0 200px #8b00ff;
+           color: #ff0043; }
+  }
+  @keyframes flicker {
+    0%   { opacity: 1; }
+    50%  { opacity: 0.85; }
+    100% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <div class="text">圣诞树</div>
+</body>
+</html>
